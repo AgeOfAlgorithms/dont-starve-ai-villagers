@@ -50,7 +50,17 @@ later(9, function() report("before") out("STATE Woodie before", S.state(woodie):
 later(10, function() press("KEY_F5") end)
 later(12, function() report("observer on") out("STATE Woodie (the observer should not be in it)", S.state(woodie):sub(1, 260)) end)
 later(13, function() press("KEY_RIGHTBRACKET") end)
-later(16, function() report("first villager") out("SHOT follow1") end)
+later(16, function()
+    report("first villager")
+    local hud = G.ThePlayer.HUD
+    local st = hud.aivobs_stats
+    out("hud: own status shown", G.tostring(hud.controls.status.shown), "pack", G.tostring(hud.controls.inv.shown), "crafting",
+        G.tostring(hud.controls.craftingmenu.shown), "clock", G.tostring(hud.controls.clock.shown), "villager badges",
+        G.tostring(st and st.shown), "health", G.tostring(st and st.badges.health.num:GetString()), "hunger",
+        G.tostring(st and st.badges.hunger.num:GetString()), "sanity", G.tostring(st and st.badges.sanity.num:GetString()),
+        "stat", G.tostring(G.TheCamera.target and G.TheCamera.target.aivstat and G.TheCamera.target.aivstat:value()))
+    out("SHOT follow1")
+end)
 later(17, function() press("KEY_RIGHTBRACKET") end)
 later(21, function() report("second villager") out("SHOT follow2") end)
 later(22, function() press("KEY_LEFTBRACKET") end)
@@ -68,7 +78,12 @@ end)
 later(40, function() G.TheCamera:SetDefault() end)
 later(42, function() report("after a camera reset (dist should be 120 again)") end)
 later(43, function() press("KEY_BACKSLASH") end)
-later(45, function() report("free camera") G.ThePlayer.HUD.controls:ToggleMap() end)
+later(45, function()
+    report("free camera")
+    local hud = G.ThePlayer.HUD
+    out("hud in free camera: villager badges", G.tostring(hud.aivobs_stats and hud.aivobs_stats.shown), "own status", G.tostring(hud.controls.status.shown))
+    hud.controls:ToggleMap()
+end)
 later(48, function() out("SHOT map") end)
 later(50, function() G.ThePlayer.HUD.controls:ToggleMap() end)
 later(50.5, function()
@@ -84,4 +99,10 @@ later(53, function()
     out("SHOT sign")
 end)
 later(54, function() press("KEY_F5") end)
-later(57, function() report("observer off") out("DONE") end)
+later(57, function()
+    report("observer off")
+    local hud = G.ThePlayer.HUD
+    out("hud after: own status", G.tostring(hud.controls.status.shown), "pack", G.tostring(hud.controls.inv.shown), "crafting",
+        G.tostring(hud.controls.craftingmenu.shown), "villager badges", G.tostring(hud.aivobs_stats and hud.aivobs_stats.shown))
+    out("DONE")
+end)

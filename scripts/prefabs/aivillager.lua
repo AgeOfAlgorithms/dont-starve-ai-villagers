@@ -97,6 +97,8 @@ local function fn()
 
     inst.aivtag = net_string(inst.GUID, "aivillager.tag", "aivtagdirty")
     inst.aivbuild = net_string(inst.GUID, "aivillager.build", "aivbuilddirty")
+    -- (its health, hunger and sanity, "now max now max now max": for whoever watches it - the Observer mod's badges)
+    inst.aivstat = net_string(inst.GUID, "aivillager.stat", "aivstatdirty")
 
     -- (they live whether or not a player is near: DST puts entities far from every player to sleep - no brain, no
     --  tasks - which would stop the village whenever nobody watches)

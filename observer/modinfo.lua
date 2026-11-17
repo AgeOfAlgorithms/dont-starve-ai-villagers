@@ -1,6 +1,6 @@
 name = "AI Villagers Observer"
 author = "McPuppetFace"
-version = "0.1.2"
+version = "0.1.3"
 api_version = 10
 dst_compatible = true
 all_clients_require_mod = true
@@ -15,6 +15,7 @@ F5: observer mode on / off. You become unseen and untouchable (no hunger, no har
 \ : free camera (walk about unseen, fast).
 Night stays night to look at, but nothing in it is hidden from you (only on your screen).
 Click a sign: what is written on it shows on your screen.
+While observing, your own status, pack and crafting menu are put away (the clock stays), and the villager you follow shows their health, hunger and sanity where yours were.
 
 Keys can be changed in the mod's settings.]]
 

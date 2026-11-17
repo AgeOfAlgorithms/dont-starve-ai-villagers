@@ -1003,6 +1003,12 @@ function M.tag(inst)
     else line = T.doing(inst) or "" end
     local s = C.tags and (v.name .. (line ~= "" and ("\n" .. line) or "")) or ((v.frozen and not v.dead) and (v.name .. "\n" .. line) or "")
     if inst.aivtag:value() ~= s then inst.aivtag:set(s) end
+    if inst.aivstat and inst.components.hunger and inst.components.sanity then
+        local h, hu, sa = inst.components.health, inst.components.hunger, inst.components.sanity
+        local st = ("%d %d %d %d %d %d"):format(math.ceil(h.currenthealth), math.ceil(h.maxhealth), math.ceil(hu.current),
+            math.ceil(hu.max), math.ceil(sa.current), math.ceil(sa.max))
+        if inst.aivstat:value() ~= st then inst.aivstat:set(st) end
+    end
 end
 
 local function setFrozen(inst, why)

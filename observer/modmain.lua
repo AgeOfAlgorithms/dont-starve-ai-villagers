@@ -197,6 +197,7 @@ end)
 
 if G.TheNet:IsDedicated() then return end
 
+local hudFor                -- (defined further down: the HUD while observing)
 local C = {on = false, want = "", target = nil, dark = false, maxdist = nil, dist = nil}
 -- (the game's usual colours for each part of the day: with night vision's light under them, night is blue and dim
 --  but everything in it can be seen)
@@ -270,6 +271,7 @@ end)
 
 -- the watched villager's entity, once this game has it: the camera goes to it
 local function seek()
+    hudFor(C.on)
     if not (C.on and G.ThePlayer) then return end
     -- (the zoom stays: a camera reset by the game gets its far limit and the distance it had back)
     local cam = G.TheCamera
@@ -289,6 +291,71 @@ local function seek()
             return
         end
     end
+end
+
+-- THE HUD WHILE OBSERVING (the user: "I don't want my statuses showing nor my inventory nor crafting UI. I do want time
+-- of day UI though. When following a villager, I want to see their statuses instead"): the player's own badges, pack
+-- and crafting menu are put away (the clock stays); where the badges were, the watched villager's health, hunger and
+-- sanity, with their numbers - from the villager's own net string (aivillager.stat)
+local Widget = G.require "widgets/widget"
+local Badge = G.require "widgets/badge"
+local STATS = {
+    {key = "hunger", build = "status_hunger", tint = {255 / 255, 204 / 255, 51 / 255, 1}, x = -40, y = 20},
+    {key = "health", build = "status_health", tint = {174 / 255, 21 / 255, 21 / 255, 1}, x = 40, y = 20},
+    {key = "sanity", build = "status_sanity", tint = {232 / 255, 123 / 255, 15 / 255, 1}, x = 0, y = -40},
+}
+local function villagerBadges(hud)
+    if hud.aivobs_stats then return hud.aivobs_stats end
+    local ctl = hud.controls
+    local root = ctl.status:GetParent():AddChild(Widget("aivobs_stats"))
+    root:SetPosition(ctl.status:GetPosition():Get())
+    root.badges = {}
+    for _, s in G.ipairs(STATS) do
+        local b = root:AddChild(Badge(nil, G.ThePlayer, s.tint, s.build, nil, nil, true))
+        b:SetPosition(s.x, s.y, 0)
+        root.badges[s.key] = b
+    end
+    root:Hide()
+    hud.aivobs_stats = root
+    return root
+end
+
+hudFor = function(observing)
+    local hud = G.ThePlayer and G.ThePlayer.HUD
+    local ctl = hud and hud.controls
+    if not ctl then return end
+    local function vis(w, on) if w then if on then w:Show() else w:Hide() end end end
+    if C.hudOff ~= observing then
+        C.hudOff = observing
+        if not observing then
+            vis(ctl.status, true)
+            vis(ctl.inv, true)
+            vis(ctl.craftingmenu, true)
+            if hud.aivobs_stats then hud.aivobs_stats:Hide() end
+            return
+        end
+    end
+    if not observing then return end
+    -- (again and again: the game shows the pack and the crafting menu itself after the map and other screens)
+    vis(ctl.status, false)
+    vis(ctl.inv, false)
+    vis(ctl.craftingmenu, false)
+    local root = villagerBadges(hud)
+    local t = C.target
+    local st = t and t:IsValid() and t.aivstat and t.aivstat:value() or ""
+    local hp, hpmax, hu, humax, sa, samax = st:match("^(%-?%d+) (%d+) (%-?%d+) (%d+) (%-?%d+) (%d+)$")
+    if not hp then root:Hide() return end
+    root:Show()
+    local function set(key, cur, max)
+        cur, max = G.tonumber(cur), G.math.max(1, G.tonumber(max))
+        local b = root.badges[key]
+        b:SetPercent(G.math.max(0, G.math.min(1, cur / max)), max)
+        b.num:SetString(G.tostring(G.math.max(0, cur)))
+        b.num:Show()
+    end
+    set("health", hp, hpmax)
+    set("hunger", hu, humax)
+    set("sanity", sa, samax)
 end
 
 -- no clouds while observing (the HUD puts them up by how far out the camera is)
@@ -355,7 +422,7 @@ end)
 AddPlayerPostInit(function(player)
     player:DoTaskInTime(1, function()
         if player ~= G.ThePlayer then return end
-        C.on, C.want, C.target, C.dark, C.maxdist = false, "", nil, false, nil
+        C.on, C.want, C.target, C.dark, C.maxdist, C.hudOff = false, "", nil, false, nil, nil
         player:DoPeriodicTask(0.25, seek)
     end)
 end)
