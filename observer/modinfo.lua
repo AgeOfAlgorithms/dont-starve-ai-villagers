@@ -1,6 +1,6 @@
 name = "AI Villagers Observer"
 author = "McPuppetFace"
-version = "0.1.1"
+version = "0.1.2"
 api_version = 10
 dst_compatible = true
 all_clients_require_mod = true
@@ -40,6 +40,14 @@ configuration_options =
             {description = "220", data = 220}, {description = "300", data = 300},
         },
         default = 160,
+    },
+    {
+        name = "night", label = "Night brightness", hover = "How much you see at night while observing. Night stays dark and blue; this is how dark.",
+        options = {
+            {description = "Very dark", data = 45}, {description = "Dark", data = 80}, {description = "Dim", data = 120},
+            {description = "Clear", data = 200},
+        },
+        default = 80,
     },
     {
         name = "map", label = "Villagers' map", hover = "In observer mode your map grows by what the villagers see, not by where you are.",

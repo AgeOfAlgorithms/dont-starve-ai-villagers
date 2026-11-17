@@ -46,12 +46,16 @@ local function setHidden(player, on)
         player:AddTag("aivobserver")
         player:AddTag("notarget")
         if player.DynamicShadow then player.DynamicShadow:Enable(false) end
+        -- (not on the map either: the user, "I don't want myself to be in the map in observer mode")
+        if player.MiniMapEntity then player.MiniMapEntity:SetEnabled(false) end
         c.health:SetInvincible(true)
         if c.hunger then c.hunger:Pause() end
         if c.sanity then c.sanity.ignore = true end
         if c.temperature then c.temperature:SetTemp(20) end
         if c.moisture then G.pcall(function() c.moisture:ForceDry(true, player) end) end
         G.RemovePhysicsColliders(player)
+        -- (with no collisions it can walk out over the sea, and drowning hurts even the invincible: no drowning)
+        if c.drownable then c.drownable.enabled = false end
         c.locomotor:SetExternalSpeedMultiplier(player, NS, 2.5)
         if c.combat then c.combat:SetTarget(nil) end
     else
@@ -59,12 +63,14 @@ local function setHidden(player, on)
         player:RemoveTag("aivobserver")
         player:RemoveTag("notarget")
         if player.DynamicShadow then player.DynamicShadow:Enable(true) end
+        if player.MiniMapEntity then player.MiniMapEntity:SetEnabled(true) end
         c.health:SetInvincible(false)
         if c.hunger then c.hunger:Resume() end
         if c.sanity then c.sanity.ignore = nil end
         if c.temperature then c.temperature:SetTemp(nil) end
         if c.moisture then G.pcall(function() c.moisture:ForceDry(false, player) end) end
         G.ChangeToCharacterPhysics(player)
+        if c.drownable then c.drownable.enabled = true end
         c.locomotor:RemoveExternalSpeedMultiplier(player, NS)
     end
     if MAPON and player.player_classified and player.player_classified.MapExplorer then
@@ -199,11 +205,6 @@ local NIGHT_CC = {
     night = "images/colour_cubes/night03_cc.tex", full_moon = "images/colour_cubes/purple_moon_cc.tex",
 }
 
-local function say(text)
-    local p = G.ThePlayer
-    if p and p.components.talker then p.components.talker:Say(text, 2.5, true) end
-end
-
 local function camTo(e)
     if C.target == e then return end
     C.target = e
@@ -219,13 +220,28 @@ local function camTo(e)
     end
 end
 
+-- how light the observer's night is (the game's night vision uses 200 of 255 - "super clear"; the user: "dark should
+-- be darker ... it doesn't have to be super clear"): the day and the dusk as the game lights them, the night a dim blue
+local NIGHT = GetModConfigData("night") or 80
+local AMBIENT = {
+    PHASE_COLOURS = {
+        default = {
+            day = {colour = G.Point(255 / 255, 230 / 255, 158 / 255), time = 4},
+            dusk = {colour = G.Point(110 / 255, 105 / 255, 110 / 255), time = 6},
+            night = {colour = G.Point(NIGHT * 0.85 / 255, NIGHT * 0.95 / 255, NIGHT * 1.15 / 255), time = 8},
+        },
+    },
+    FULL_MOON_COLOUR = {colour = G.Point(84 / 255, 122 / 255, 156 / 255), time = 8},
+    CAVE_COLOUR = {colour = G.Point(NIGHT * 0.85 / 255, NIGHT * 0.9 / 255, NIGHT / 255), time = 2},
+}
+
 local function setDark(on)
     local p = G.ThePlayer
     if not p or C.dark == on then return end
     C.dark = on
     local pv = p.components.playervision
     if not pv then return end
-    if on then pv:PushForcedNightVision(NS, 10, NIGHT_CC, true) else pv:PopForcedNightVision(NS) end
+    if on then pv:PushForcedNightVision(NS, 10, NIGHT_CC, true, AMBIENT) else pv:PopForcedNightVision(NS) end
 end
 
 local function setOn(on)
@@ -270,8 +286,6 @@ local function seek()
     for _, e in G.ipairs(G.TheSim:FindEntities(x, y, z, 40, {"aivillager"})) do
         if e.aivbuild and e.aivbuild:value() == C.want then
             camTo(e)
-            local name = (e.aivtag and e.aivtag:value() or ""):match("^[^\n]+")
-            say("Watching " .. (name or C.want))
             return
         end
     end
@@ -325,11 +339,10 @@ local function rpc(name, ...) G.SendModRPCToServer(G.GetModRPC(NS, name), ...) e
 
 key("key_mode", function()
     rpc("mode", not C.on)
-    say(C.on and "Observer mode off" or "Observer mode on: [ ] to watch a villager")
 end)
 key("key_next", function() rpc("cycle", 1) end)
 key("key_prev", function() rpc("cycle", -1) end)
-key("key_free", function() if C.on then rpc("free") say("Free camera") end end)
+key("key_free", function() if C.on then rpc("free") end end)
 
 G.TheInput:AddMouseButtonHandler(function(button, down)
     if button ~= G.MOUSEBUTTON_LEFT or not down or not hudUp() then return end
