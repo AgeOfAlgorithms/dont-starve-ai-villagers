@@ -1,6 +1,6 @@
 name = "AI Villagers Observer"
 author = "McPuppetFace"
-version = "0.1.0"
+version = "0.1.1"
 api_version = 10
 dst_compatible = true
 all_clients_require_mod = true
@@ -13,7 +13,7 @@ description = [[For watching the AI Villagers live (admins only).
 F5: observer mode on / off. You become unseen and untouchable (no hunger, no harm; the villagers don't see you), the camera zooms out much further with no clouds, and the map shows what the VILLAGERS have explored, with each of them on it.
 [ and ]: the previous / next villager - the camera follows them.
 \ : free camera (walk about unseen, fast).
-F6: see in the dark (only on your screen).
+Night stays night to look at, but nothing in it is hidden from you (only on your screen).
 Click a sign: what is written on it shows on your screen.
 
 Keys can be changed in the mod's settings.]]
@@ -33,7 +33,6 @@ configuration_options =
     {name = "key_prev", label = "Previous villager", options = keys(), default = "KEY_LEFTBRACKET"},
     {name = "key_next", label = "Next villager", options = keys(), default = "KEY_RIGHTBRACKET"},
     {name = "key_free", label = "Free camera", hover = "Stop following: walk about unseen.", options = keys(), default = "KEY_BACKSLASH"},
-    {name = "key_dark", label = "See in the dark", options = keys(), default = "KEY_F6"},
     {
         name = "zoom", label = "Furthest zoom", hover = "How far the camera can pull back in observer mode (the game's own is 50).",
         options = {

@@ -23,7 +23,7 @@ AI service.
 AI Villagers and, to watch, AI Villagers Observer; run Koetama with a language model set up for Don't Starve Together.
 
 Observer keys (changeable in its settings; admins only): **F5** observer mode, **[** / **]** previous / next
-villager, **\** free camera, **F6** see in the dark.
+villager, **\** free camera. While observing, the dark hides nothing (night still looks like night) and the zoom stays where you put it.
 
 ## Cost
 

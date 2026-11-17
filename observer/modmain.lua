@@ -10,8 +10,12 @@
 -- THE MAP: every villager has a map icon drawn over the fog for everyone; an observer's own exploring is switched
 -- off and the villagers' positions are revealed into their map instead (what any villager has seen, the map has).
 -- ZOOM AND CLOUDS: the camera's furthest distance is raised and the HUD's cloud layer is kept off.
--- THE DARK (F6): the game's own night vision for this player's screen with the day's colours - visual only (the
--- world's real light, which Charlie and the villagers go by, is not touched).
+-- THE DARK: always seen through while observing (the user: "it should look obviously like night time, and it should
+-- be on all the time ... no reason to toggle darkness") - the game's own night vision for this player's screen, with
+-- the night's own colours kept (dusk looks like dusk, night like night, only nothing is black). Visual only: the
+-- world's real light, which Charlie and the villagers go by, is not touched.
+-- THE ZOOM STAYS where it is put: the game only pulls a far camera back in while its cloud layer is up, which is
+-- off here; and if something resets the camera (the game does on some events), the limit and the distance are put back.
 local G = GLOBAL
 local NS = "aivobserver"
 local ZOOM = GetModConfigData("zoom") or 160
@@ -187,10 +191,12 @@ end)
 
 if G.TheNet:IsDedicated() then return end
 
-local C = {on = false, want = "", target = nil, dark = false, maxdist = nil}
-local DAY_CC = {
-    day = "images/colour_cubes/day05_cc.tex", dusk = "images/colour_cubes/day05_cc.tex",
-    night = "images/colour_cubes/day05_cc.tex", full_moon = "images/colour_cubes/day05_cc.tex",
+local C = {on = false, want = "", target = nil, dark = false, maxdist = nil, dist = nil}
+-- (the game's usual colours for each part of the day: with night vision's light under them, night is blue and dim
+--  but everything in it can be seen)
+local NIGHT_CC = {
+    day = "images/colour_cubes/day05_cc.tex", dusk = "images/colour_cubes/dusk03_cc.tex",
+    night = "images/colour_cubes/night03_cc.tex", full_moon = "images/colour_cubes/purple_moon_cc.tex",
 }
 
 local function say(text)
@@ -219,7 +225,7 @@ local function setDark(on)
     C.dark = on
     local pv = p.components.playervision
     if not pv then return end
-    if on then pv:PushForcedNightVision(NS, 10, DAY_CC, false) else pv:PopForcedNightVision(NS) end
+    if on then pv:PushForcedNightVision(NS, 10, NIGHT_CC, true) else pv:PopForcedNightVision(NS) end
 end
 
 local function setOn(on)
@@ -228,10 +234,13 @@ local function setOn(on)
     local cam = G.TheCamera
     if on then
         C.maxdist = C.maxdist or cam.maxdist
+        C.dist0 = cam.distancetarget
         cam:SetMaxDistance(ZOOM)
+        C.dist = cam.distancetarget
+        setDark(true)
     else
         if C.maxdist then cam:SetMaxDistance(C.maxdist) end
-        if cam.distancetarget and C.maxdist and cam.distancetarget > C.maxdist then cam:SetDistance(C.maxdist) end
+        if C.dist0 then cam:SetDistance(math.min(C.dist0, C.maxdist or C.dist0)) end      -- (the zoom it had before)
         camTo(nil)
         setDark(false)
     end
@@ -246,6 +255,15 @@ end)
 -- the watched villager's entity, once this game has it: the camera goes to it
 local function seek()
     if not (C.on and G.ThePlayer) then return end
+    -- (the zoom stays: a camera reset by the game gets its far limit and the distance it had back)
+    local cam = G.TheCamera
+    if cam.maxdist ~= ZOOM then
+        cam:SetMaxDistance(ZOOM)
+        if C.dist then cam:SetDistance(C.dist) end
+    else
+        C.dist = cam.distancetarget
+    end
+    if not C.dark then setDark(true) end
     if C.want == "" then return end
     if C.target and C.target:IsValid() and C.target.aivbuild and C.target.aivbuild:value() == C.want then return end
     local x, y, z = G.ThePlayer.Transform:GetWorldPosition()
@@ -312,7 +330,6 @@ end)
 key("key_next", function() rpc("cycle", 1) end)
 key("key_prev", function() rpc("cycle", -1) end)
 key("key_free", function() if C.on then rpc("free") say("Free camera") end end)
-key("key_dark", function() setDark(not C.dark) say(C.dark and "Seeing in the dark" or "The dark as it is") end)
 
 G.TheInput:AddMouseButtonHandler(function(button, down)
     if button ~= G.MOUSEBUTTON_LEFT or not down or not hudUp() then return end
