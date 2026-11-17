@@ -1,0 +1,331 @@
+-- AI Villagers Observer: a way to WATCH the villagers (the user, 2026-11-16: "easily switch between villagers' povs,
+-- see the map with everyone on it with shared fog of war (map revealed if any of the agents reveal it, excluding
+-- myself the player), see from farther up without clouds blocking my view, see clearly in the dark").
+--
+-- OBSERVER MODE (an admin's, F5): the server makes the player unseen and untouchable - hidden, no collisions, no
+-- target for anything, needs paused, tagged "aivobserver" (the villagers leave such players out of what they see) -
+-- and, while a villager is watched, keeps the player ON that villager (a moment's teleport every 0.3 s). That matters
+-- beyond the camera: DST only runs the world near a player, so the watched villager's surroundings are alive, and a
+-- client gets its entities. The camera itself follows the villager's entity on the watcher's screen.
+-- THE MAP: every villager has a map icon drawn over the fog for everyone; an observer's own exploring is switched
+-- off and the villagers' positions are revealed into their map instead (what any villager has seen, the map has).
+-- ZOOM AND CLOUDS: the camera's furthest distance is raised and the HUD's cloud layer is kept off.
+-- THE DARK (F6): the game's own night vision for this player's screen with the day's colours - visual only (the
+-- world's real light, which Charlie and the villagers go by, is not touched).
+local G = GLOBAL
+local NS = "aivobserver"
+local ZOOM = GetModConfigData("zoom") or 160
+local MAPON = GetModConfigData("map") ~= false
+
+local function isVillager(e) return e:IsValid() and e:HasTag("aivillager") and e.aivbuild ~= nil and e.aivbuild:value() ~= "" end
+local function alive(e) return isVillager(e) and not (e.components.health and e.components.health:IsDead()) end
+
+-- ======================================================================================================= server
+
+local function villagers()
+    local list = {}
+    for _, e in G.pairs(G.Ents) do
+        if alive(e) then list[#list + 1] = e end
+    end
+    G.table.sort(list, function(a, b) return a.aivbuild:value() < b.aivbuild:value() end)
+    return list
+end
+
+local function tell(player, build)
+    if player.userid then G.SendModRPCToClient(G.GetClientModRPC(NS, "target"), player.userid, build or "", player._aivobs ~= nil) end
+end
+
+local function setHidden(player, on)
+    local c = player.components
+    if on then
+        player:Hide()
+        player:AddTag("aivobserver")
+        player:AddTag("notarget")
+        if player.DynamicShadow then player.DynamicShadow:Enable(false) end
+        c.health:SetInvincible(true)
+        if c.hunger then c.hunger:Pause() end
+        if c.sanity then c.sanity.ignore = true end
+        if c.temperature then c.temperature:SetTemp(20) end
+        if c.moisture then G.pcall(function() c.moisture:ForceDry(true, player) end) end
+        G.RemovePhysicsColliders(player)
+        c.locomotor:SetExternalSpeedMultiplier(player, NS, 2.5)
+        if c.combat then c.combat:SetTarget(nil) end
+    else
+        player:Show()
+        player:RemoveTag("aivobserver")
+        player:RemoveTag("notarget")
+        if player.DynamicShadow then player.DynamicShadow:Enable(true) end
+        c.health:SetInvincible(false)
+        if c.hunger then c.hunger:Resume() end
+        if c.sanity then c.sanity.ignore = nil end
+        if c.temperature then c.temperature:SetTemp(nil) end
+        if c.moisture then G.pcall(function() c.moisture:ForceDry(false, player) end) end
+        G.ChangeToCharacterPhysics(player)
+        c.locomotor:RemoveExternalSpeedMultiplier(player, NS)
+    end
+    if MAPON and player.player_classified and player.player_classified.MapExplorer then
+        G.pcall(function() player.player_classified.MapExplorer:EnableUpdate(not on) end)
+    end
+end
+
+local function stopFollow(player)
+    local o = player._aivobs
+    if o and o.task then o.task:Cancel() o.task = nil end
+    if o then o.target = nil end
+end
+
+local function follow(player, v)
+    local o = player._aivobs
+    stopFollow(player)
+    o.target = v
+    local function step()
+        if not (o.target and alive(o.target)) then
+            stopFollow(player)
+            tell(player, "")
+            return
+        end
+        local x, _, z = o.target.Transform:GetWorldPosition()
+        if player:GetDistanceSqToPoint(x, 0, z) > 0.25 then player.Physics:Teleport(x, 0, z) end
+    end
+    o.task = player:DoPeriodicTask(0.3, step)
+    step()
+    tell(player, v.aivbuild:value())
+end
+
+local function setMode(player, on)
+    if on == (player._aivobs ~= nil) then return end
+    if on then
+        local x, y, z = player.Transform:GetWorldPosition()
+        player._aivobs = {from = G.Vector3(x, y, z), index = 0}
+        setHidden(player, true)
+        tell(player, "")
+    else
+        local o = player._aivobs
+        stopFollow(player)
+        setHidden(player, false)
+        player._aivobs = nil
+        if o.from then player.Physics:Teleport(o.from.x, 0, o.from.z) end
+        tell(player, "")
+    end
+end
+
+local function admin(player)
+    local c = player.userid and G.TheNet:GetClientTableForUser(player.userid)
+    return c ~= nil and c.admin == true
+end
+
+AddModRPCHandler(NS, "mode", function(player, on)
+    if not admin(player) then return end
+    setMode(player, on == true)
+end)
+
+AddModRPCHandler(NS, "cycle", function(player, dir)
+    if not admin(player) then return end
+    if not player._aivobs then setMode(player, true) end
+    local o = player._aivobs
+    local list = villagers()
+    if #list == 0 then tell(player, "") return end
+    local i = 0
+    for k, v in G.ipairs(list) do if v == o.target then i = k end end
+    i = (i - 1 + (dir == -1 and -1 or 1)) % #list + 1
+    if o.target == nil and dir ~= -1 then i = 1 end
+    follow(player, list[i])
+end)
+
+-- what is written on a thing the player clicked (a sign): the text goes back to that player's screen
+AddModRPCHandler(NS, "read", function(player, thing)
+    if G.type(thing) ~= "table" or not thing.IsValid or not thing:IsValid() then return end
+    local w = thing.components.writeable
+    if not w or not player.userid then return end
+    local text = w.text
+    G.SendModRPCToClient(G.GetClientModRPC(NS, "text"), player.userid, (text and text ~= "") and text or "(nothing is written on it)")
+end)
+
+AddModRPCHandler(NS, "free", function(player)
+    if not admin(player) or not player._aivobs then return end
+    stopFollow(player)
+    tell(player, "")
+end)
+
+-- the villagers on the map (an icon each, over the fog, for everyone) and, for observers, what the villagers see
+local function world(inst)
+    if not inst.ismastersim then return end
+    local icons = G.setmetatable({}, {__mode = "k"})
+    inst:DoPeriodicTask(1, function()
+        local list = villagers()
+        for _, v in G.ipairs(list) do
+            if not icons[v] then
+                local icon = G.SpawnPrefab("globalmapicon")
+                if icon then
+                    icon:TrackEntity(v, nil, v.aivbuild:value() .. ".png")
+                    icon.MiniMapEntity:SetPriority(11)
+                    icons[v] = icon
+                end
+            end
+        end
+        if not MAPON then return end
+        for _, p in G.ipairs(G.AllPlayers) do
+            local ex = p._aivobs and p.player_classified and p.player_classified.MapExplorer
+            if ex then
+                for _, v in G.ipairs(list) do
+                    local x, y, z = v.Transform:GetWorldPosition()
+                    G.pcall(function() ex:RevealArea(x, 0, z) end)
+                end
+            end
+        end
+    end, 2)
+end
+AddPrefabPostInit("forest", world)
+AddPrefabPostInit("cave", world)
+
+AddPlayerPostInit(function(player)
+    if not G.TheWorld.ismastersim then return end
+    player:ListenForEvent("onremove", function() stopFollow(player) end)
+end)
+
+-- ======================================================================================================= client
+
+if G.TheNet:IsDedicated() then return end
+
+local C = {on = false, want = "", target = nil, dark = false, maxdist = nil}
+local DAY_CC = {
+    day = "images/colour_cubes/day05_cc.tex", dusk = "images/colour_cubes/day05_cc.tex",
+    night = "images/colour_cubes/day05_cc.tex", full_moon = "images/colour_cubes/day05_cc.tex",
+}
+
+local function say(text)
+    local p = G.ThePlayer
+    if p and p.components.talker then p.components.talker:Say(text, 2.5, true) end
+end
+
+local function camTo(e)
+    if C.target == e then return end
+    C.target = e
+    G.TheCamera:SetTarget(e or G.TheFocalPoint)     -- (the game's own target is the focal point, which follows the player)
+    if e then
+        -- (never leave the camera on an entity that goes: followcamera crashes on a removed target)
+        e:ListenForEvent("onremove", function()
+            if C.target == e then
+                C.target = nil
+                G.TheCamera:SetTarget(G.TheFocalPoint)
+            end
+        end)
+    end
+end
+
+local function setDark(on)
+    local p = G.ThePlayer
+    if not p or C.dark == on then return end
+    C.dark = on
+    local pv = p.components.playervision
+    if not pv then return end
+    if on then pv:PushForcedNightVision(NS, 10, DAY_CC, false) else pv:PopForcedNightVision(NS) end
+end
+
+local function setOn(on)
+    if C.on == on then return end
+    C.on = on
+    local cam = G.TheCamera
+    if on then
+        C.maxdist = C.maxdist or cam.maxdist
+        cam:SetMaxDistance(ZOOM)
+    else
+        if C.maxdist then cam:SetMaxDistance(C.maxdist) end
+        if cam.distancetarget and C.maxdist and cam.distancetarget > C.maxdist then cam:SetDistance(C.maxdist) end
+        camTo(nil)
+        setDark(false)
+    end
+end
+
+AddClientModRPCHandler(NS, "target", function(build, on)
+    setOn(on == true)
+    C.want = build or ""
+    if C.want == "" then camTo(nil) end
+end)
+
+-- the watched villager's entity, once this game has it: the camera goes to it
+local function seek()
+    if not (C.on and G.ThePlayer) then return end
+    if C.want == "" then return end
+    if C.target and C.target:IsValid() and C.target.aivbuild and C.target.aivbuild:value() == C.want then return end
+    local x, y, z = G.ThePlayer.Transform:GetWorldPosition()
+    for _, e in G.ipairs(G.TheSim:FindEntities(x, y, z, 40, {"aivillager"})) do
+        if e.aivbuild and e.aivbuild:value() == C.want then
+            camTo(e)
+            local name = (e.aivtag and e.aivtag:value() or ""):match("^[^\n]+")
+            say("Watching " .. (name or C.want))
+            return
+        end
+    end
+end
+
+-- no clouds while observing (the HUD puts them up by how far out the camera is)
+AddClassPostConstruct("screens/playerhud", function(self)
+    local update = self.UpdateClouds
+    self.UpdateClouds = function(hud, camera)
+        if not C.on then return update(hud, camera) end
+        if hud.clouds_on then
+            camera.should_push_down = false
+            hud.clouds_on = false
+            hud.clouds:Hide()
+            G.TheFocalPoint.SoundEmitter:KillSound("windsound")
+            G.TheMixer:PopMix("high")
+        end
+    end
+end)
+
+-- A SIGN CLICKED: what is written on it, on the screen for a while (the user: "the observer mod should let me see
+-- what's written on these items if I click on them") - asked of the server, which has the text
+local Text = G.require "widgets/text"
+local function showText(text)
+    local hud = G.ThePlayer and G.ThePlayer.HUD
+    if not hud then return end
+    if not hud.aivobs_sign then
+        local t = hud.controls.top_root:AddChild(Text(G.NEWFONT_OUTLINE, 30))
+        t:SetPosition(0, -170)
+        t:SetColour(1, 0.95, 0.8, 1)
+        t:SetClickable(false)
+        hud.aivobs_sign = t
+    end
+    local t = hud.aivobs_sign
+    t:SetString("A sign says:\n" .. (G.tostring(text):gsub(" / ", "\n")))
+    t:Show()
+    if t.hidetask then t.hidetask:Cancel() end
+    t.hidetask = G.ThePlayer:DoTaskInTime(12, function() t:Hide() t.hidetask = nil end)
+end
+AddClientModRPCHandler(NS, "text", showText)
+
+local function hudUp()
+    local s = G.TheFrontEnd and G.TheFrontEnd:GetActiveScreen()
+    return G.ThePlayer ~= nil and s ~= nil and s.name == "HUD"
+end
+local function key(name, fn)
+    local k = G[GetModConfigData(name) or ""]
+    if k then G.TheInput:AddKeyDownHandler(k, function() if hudUp() then fn() end end) end
+end
+local function rpc(name, ...) G.SendModRPCToServer(G.GetModRPC(NS, name), ...) end
+
+key("key_mode", function()
+    rpc("mode", not C.on)
+    say(C.on and "Observer mode off" or "Observer mode on: [ ] to watch a villager")
+end)
+key("key_next", function() rpc("cycle", 1) end)
+key("key_prev", function() rpc("cycle", -1) end)
+key("key_free", function() if C.on then rpc("free") say("Free camera") end end)
+key("key_dark", function() setDark(not C.dark) say(C.dark and "Seeing in the dark" or "The dark as it is") end)
+
+G.TheInput:AddMouseButtonHandler(function(button, down)
+    if button ~= G.MOUSEBUTTON_LEFT or not down or not hudUp() then return end
+    local e = G.TheInput:GetWorldEntityUnderMouse()
+    if e and e:IsValid() and (e:HasTag("_writeable") or e.prefab == "homesign" or e.prefab == "arrowsign_post") then
+        rpc("read", e)
+    end
+end)
+
+AddPlayerPostInit(function(player)
+    player:DoTaskInTime(1, function()
+        if player ~= G.ThePlayer then return end
+        C.on, C.want, C.target, C.dark, C.maxdist = false, "", nil, false, nil
+        player:DoPeriodicTask(0.25, seek)
+    end)
+end)
