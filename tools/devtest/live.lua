@@ -9,6 +9,15 @@ local T = G.require "aivillagers/tasks"
 local Village = G.require "aivillagers/village"
 
 local who = {}
+-- (none of the mod's own villagers before the scene's: they asked the model for two minutes of loading - 80 requests
+--  of live run 1's 136)
+G.require("aivillagers/config").count = 0
+local Memory = G.require "aivillagers/memory"
+local function goalsOf(w)
+    local t = {}
+    for i, g in G.ipairs(w.aiv.mem.goals) do t[i] = Memory.goalText(g) end
+    return G.table.concat(t, " | ")
+end
 local function report(tag)
     for _, w in G.ipairs(who) do
         if w:IsValid() and not w.components.health:IsDead() then
@@ -18,7 +27,7 @@ local function report(tag)
             out(tag, w.aiv.name, "focus", w.aiv.focus, "doing", G.tostring(T.doing(w)), "hp",
                 G.math.floor(w.components.health:GetPercent() * 100), "hunger", G.math.floor(w.components.aivneeds:HungerPercent() * 100),
                 "dark", G.tostring(w.components.aivneeds:InDark()), "hand", G.tostring(held and held.prefab), "pack",
-                G.table.concat(inv, ","), "goals", G.table.concat(w.aiv.mem.goals, " | "))
+                G.table.concat(inv, ","), "goals", goalsOf(w))
         else
             out(tag, "one is dead or gone")
         end
@@ -33,7 +42,16 @@ local call0 = Mind.onCall
 Mind.onCall = function(inst, call)
     local r = call0(inst, call)
     local args = {}
-    for k, v in G.pairs(call.args or {}) do args[#args + 1] = G.tostring(k) .. "=" .. G.tostring(G.type(v) == "table" and G.table.concat(v, " | ") or v) end
+    for k, v in G.pairs(call.args or {}) do
+        local val = v
+        if G.type(v) == "table" then
+            local t = {}
+            for i, x in G.ipairs(v) do t[i] = G.type(x) == "table" and Memory.goalText({text = x.goal or x.text, steps = x.steps or {}}) or G.tostring(x) end
+            val = G.table.concat(t, " | ")
+        end
+        if k ~= "why" then args[#args + 1] = G.tostring(k) .. "=" .. G.tostring(val) end
+    end
+    if (call.args or {}).why then args[#args + 1] = "why=" .. G.tostring(call.args.why) end
     out("CALL", inst.aiv.name, call.name, G.table.concat(args, " "), "->", G.tostring(r))
     return r
 end
@@ -49,7 +67,7 @@ later(5, function()
     for _, v in G.ipairs(Village.list()) do v:Remove() end
     local p = G.TheSim:FindFirstEntityWithTag("multiplayer_portal")
     local pos = p and p:GetPosition() or G.ThePlayer:GetPosition()
-    for i, id in G.ipairs({"woodie", "willow", "wickerbottom"}) do
+    for i, id in G.ipairs({"wilson", "willow", "wendy", "wolfgang"}) do
         local w = G.SpawnPrefab("aivillager")
         w.Transform:SetPosition(pos.x + 6 + i * 3, 0, pos.z + 6)
         w:SetPerson(id)
@@ -57,22 +75,68 @@ later(5, function()
         -- (the camera never stays on someone who dies: followcamera crashes on a removed target - seen 2026-11-16)
         w:ListenForEvent("death", function() G.TheCamera:SetTarget(G.ThePlayer) end)
     end
-    G.ThePlayer.Physics:Teleport(pos.x + 10, 0, pos.z + 14)
+    -- (the test's player far off: nobody to talk at, and the villagers out of the engine's light, as when the
+    --  user is elsewhere on the map - the furthest walkable spot within 320 m)
+    local far
+    for r = 320, 120, -20 do
+        for a = 0, 6.2, 0.25 do
+            local fx, fz = pos.x + G.math.cos(a) * r, pos.z + G.math.sin(a) * r
+            if not far and G.TheWorld.Map:IsPassableAtPoint(fx, 0, fz) then far = {fx, fz, r} end
+        end
+    end
+    if far then G.ThePlayer.Physics:Teleport(far[1], 0, far[2]) else G.ThePlayer.Physics:Teleport(pos.x + 10, 0, pos.z + 14) end
+    out("the player stands", far and far[3] or 17, "m from the portal")
     G.TheCamera:SetTarget(who[1])
-    out("live: Woodie, Willow, Wickerbottom by the portal, nothing in their packs")
+    out("live: Wilson, Willow, Wendy, Wolfgang by the portal, nothing in their packs")
 end)
-later(12, function() out("STATE", who[3].aiv.name, S.state(who[3])) end)
+later(12, function() out("STATE", who[3].aiv.name, (S.state(who[3]):gsub("%c", " "))) end)
 for i = 1, 17 do
     later(5 + i * 30, function()
         report("t" .. (i * 30))
         if i % 2 == 0 then
-            local w = who[(i / 2) % 3 + 1]
+            local w = who[(i / 2) % 4 + 1]
             if w:IsValid() and not w.components.health:IsDead() then G.TheCamera:SetTarget(w) end
             out("SHOT live" .. (i * 30))
         end
-        if i % 4 == 0 then for _, w in G.ipairs(who) do if w:IsValid() then out("STATE", w.aiv.name, S.state(w)) end end end
+        if i % 4 == 0 then for _, w in G.ipairs(who) do if w:IsValid() and not w.components.health:IsDead() then out("STATE", w.aiv.name, (S.state(w):gsub("%c", " "))) end end end
     end)
 end
+-- THE FIRST 45 SECONDS OF NIGHT, a line a villager every 2 s: what is in the hand, whether it burns, light or dark
+local nightT
+G.TheWorld:WatchWorldState("isnight", function(_, on)
+    if not on or nightT then return end
+    nightT = 0
+    for k = 0, 22 do
+        G.TheWorld:DoTaskInTime(k * 2, function()
+            for _, w in G.ipairs(who) do
+                if w:IsValid() and not w.components.health:IsDead() then
+                    local held = w.components.inventory:GetEquippedItem(G.EQUIPSLOTS.HANDS)
+                    out("NIGHT+" .. (k * 2), w.aiv.name, "hand", G.tostring(held and held.prefab), "burning",
+                        G.tostring(held and held.components.burnable and held.components.burnable:IsBurning()), "fires", G.tostring(held and held.fires and #held.fires),
+                        "inlight", G.tostring(w.components.aivneeds:Lit()), "engine", G.tostring(w:IsInLight()), "hp", G.math.floor(w.components.health:GetPercent() * 100), "task", G.tostring(w.aiv.task and w.aiv.task.label),
+                        "sg", w.sg.currentstate.name, "rain", G.tostring(G.TheWorld.state.israining), "wet", G.math.floor(w.components.moisture:GetMoisture()))
+                end
+            end
+        end)
+    end
+end)
+-- HOW MUCH OF THEIR TIME THEY HAD SOMETHING IN HAND: a sample every 2 s while alive (a task, a fight, a flight, a
+-- walk behind someone count as busy)
+local busy, alive = {}, {}
+for k = 1, 255 do
+    later(8 + k * 2, function()
+        for _, w in G.ipairs(who) do
+            if w:IsValid() and not w.components.health:IsDead() then
+                local n = w.aiv.name
+                alive[n] = (alive[n] or 0) + 1
+                if T.doing(w) ~= nil then busy[n] = (busy[n] or 0) + 1 end
+            end
+        end
+    end)
+end
+later(519, function()
+    for n, a in G.pairs(alive) do out("BUSY", n, G.math.floor((busy[n] or 0) / a * 100 + 0.5), "percent of", a * 2, "seconds alive") end
+end)
 later(520, function()
     G.TheCamera:SetTarget(G.ThePlayer)
     out("DONE")

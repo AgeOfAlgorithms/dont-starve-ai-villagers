@@ -1,0 +1,2 @@
+[h2]0.1.0[/h2]
+First release (alpha). Up to twelve survivors live in your world as villagers and decide everything themselves, each with its own AI: gathering, tools, a camp and its fire, cooking, traps on rabbit holes, fighting or fleeing, goals, a journal, signs - and talking, to each other and to you. Needs Proximity Comms and an admin's Koetama with a language model.

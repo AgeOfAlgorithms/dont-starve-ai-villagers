@@ -9,7 +9,7 @@ local function opt(name)
     local v = GetModConfigData(name)
     if v ~= nil then cfg[name] = v end
 end
-for _, k in ipairs({"count", "pace", "chatter", "tags", "respawn_days", "kit", "hears"}) do opt(k) end
+for _, k in ipairs({"count", "pace", "chatter", "tags", "respawn_days", "kit", "hears", "rounds"}) do opt(k) end
 
 G.STRINGS.NAMES.AIVILLAGER = "Villager"
 G.STRINGS.CHARACTERS.GENERIC.DESCRIBE.AIVILLAGER = "Another survivor. They seem to have a mind of their own."

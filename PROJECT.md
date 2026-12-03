@@ -138,6 +138,29 @@ whitelist and `FAKE_LLM_PY` to its `run.sh` (uncommitted there). After a run rem
 
 About 5-7k tokens a request; with final results about 1.6 requests a call (nearly 3 before).
 
+## The scored runs of 2026-11-19 (four villagers - Wilson, Willow, Wendy, Wolfgang - `sh tools/devtest/liverun.sh <out>`)
+
+Each run: the real model, nothing in their packs, a day of 4.5 min, dusk 1.5, night 2; then `tools/devtest/scorecard.py`
+on the run's log - who lived and what killed the rest, when each milestone came, every refusal counted by its text,
+calls refused three times over, the share of their time with something in hand, the first 45 s of night a villager a
+line every 2 s (hand, burning, lit), speech, tokens. A change is judged by what it did to those numbers in the next run.
+
+| run | alive at dawn | calls (refused) | tokens in (requests) | what the scorecard showed | what was changed for the next |
+|---|---|---|---|---|---|
+| s1 | 1 of 4 | 98 (29) | 1.08 M (136) | three dead in the first 20 s of night, torches in two packs; no task at half the reports; 80 requests spent by the mod's own villagers while the world loaded | the light it has for the dark as numbers in the state; a tool does not take the only light out of the hand; the pace grows with the village; the test spawns no villagers of the mod's own |
+| s2 | 4 of 4 | 146 (42) | 1.4 M | nobody in the dark; three lost half their health to the camp fire's heat; 14 calls refused "you agreed to something else" because a VILLAGER had spoken; 15-35 s of waiting after each task | where to stand by a fire; the heat reflex; that guard for players only; pace 6 -> 9 a minute for three |
+| s3 | 0 of 4 | 153 (40) | 1.57 M (190) | all dead with torches BURNING: "inlight false" | (found with tools/devtest/torchlight.lua: 220 m from the player a burning torch gives light value 0.00 - the engine reckons light only near players) the villager's own reckoning of light: aivneeds Lit / OwnLight / SyncLight |
+| s4 | 2 of 4 | 197 (56) | 2.08 M (254) | the two by the fire lived; one fought frogs into the night (no word of the hour in a fight), one's torch had burnt since the afternoon | the light line in a fight too; a torch goes back in the pack by day; one more task queued a turn |
+| s5 | 3 of 4 | 208 (21) | 2.49 M (301) | busy 64-75 %; every villager's line scored by the model for each listener (8.5 k tokens a time); 28 requests lost in the test's proxy (cp1252) | villagers hear villagers through the mod (M.onSaid: "said to you" / "overheard"); the queued task named in the same reply; the dark reflex runs for someone's light or the camp; the proxy |
+| s6 | 1 of 4 | 188 (22) | 1.31 M (155) | nobody in the dark; a second camp fire beside the first, "go_to camp" to 1 m from both, tasks kept on while they overheated, a dead man's pack ablaze under the others; a fight with torches | T.heatAt (the game's own sum of heaters); the reflexes against heat and flames, over any task; the weapon that is not a torch |
+| s7 | 4 of 4 | 250 (31) | 1.71 M (197) | all at 92 % health or more, a fire pit, nobody in the dark; much talk at the test's silent player | the book's chapter 'raw materials'; the test's player 300 m off |
+| s8 | 3 of 4 | 187 (37) | 1.52 M (180) | (player far) one, running for another's light by reflex, had the run replaced by her model's "gather grass" | in the dark only what brings light is taken; the last of the dusk told at once with the numbers |
+| s9 | 4 of 4 | 193 (23) | 1.52 M (177) | (player far) nobody in the dark, nobody under 71 % health; busy 44-66 %: the decisions a minute are the limit | "every..." for everything; set_goals takes what a model sends |
+| s10 | 4 of 4 | 193 (20) | about 1.5 M | (player far) nobody in the dark, nobody under 95 % health; busy 55-65 % | - |
+
+Per decision about 12 k tokens in (three quarters cached); the pace option is what trades tokens for idle time.
+
+
 ## In-game scenes (tools/devtest; `SCENE_SRC=<name> [LLM=real] sh tools/devtest/run.sh <out>`)
 
 `villagers` (one villager: gather, craft, chop, campfire, a spider, follow, frozen), `coop` (ask for flint, give,
@@ -153,3 +176,31 @@ A scene must not leave the camera on a villager that can die (followcamera crash
 - Villager-to-villager conversations are plain `hearagents`, not the Teardown mod's director / turn limits.
 - Per-villager on/off options, a mod icon, the Workshop page.
 - Wigfrid's meat-only diet, Webber's spider peace beyond not counting them as threats, WX-78 and rain.
+
+## The two long runs of 2026-11-19 (`SCENE=survive RUN_SECONDS=1080 MINUTES=20 sh tools/devtest/liverun.sh <out>`)
+
+Four villagers with nothing, the real model, the world's own autumn clock (day about 4 min, dusk 3, night 1), nobody coming
+back by itself, 16.5 minutes of play = two days and the dawn of the third (a session's most: the harness makes a new world
+every run and cannot save one).
+
+| run | alive at the end | made (in order) | hunger at the end | calls (refused) | tokens in (cached) |
+|---|---|---|---|---|---|
+| sv1 | 2 of 4 - Willow starved at dusk of day 2, Wendy at dawn of day 3 | axe, campfire, torch, trap, grass suit | Wilson 13 %, Wolfgang 9 % | 393 (93) | 3.71 M (2.86 M) |
+| sv2 | 4 of 4 | axe, trap, campfire, torch, pickaxe | Wilson 0 %, Wolfgang 5 %, Willow 13 %, Wendy 73 % | 424 (75) | 4.08 M (3.16 M) |
+| sv3 (with the fixes below) | 4 of 4 | axe, torch, campfire, trap, science machine (day 3) | Wilson 30 %, Wolfgang 14 %, Willow 75 %, Wendy 73 % | 417 (61) | 4.45 M (3.46 M) |
+
+Fixed after sv2, in sv3 (tools/devtest/fixes.lua): "camp" is its own pin when it knows no other, and whoever hears one of the
+camp learns where it is (1 refusal, from 17 and 10); the food line (what the pack holds in hunger, what a day takes, when it is
+at 0); eat refuses what is no food at once; a fed fire says how long it burns against the night, the book gives fuel in seconds
+(no fire fed before dusk in sv3); the fighting chapter's numbers and that rope needs a Science Machine; the mandrake.
+After sv3, not yet in a run: one with nothing in hand is told to consider discussing plans and sharing knowledge, or
+reviewing its goals.
+
+Found in sv1 and sv2: (1) FOOD - some 17 and 22 things to eat picked in two days by four who need about 60, while one ended
+with 27 logs in the pack at 0 % hunger; (2) "go_to camp" means the village's camp and is refused to whoever was not in earshot
+when it was founded - also when that villager has a pin of its own called "camp" (13x and 8x Wolfgang, 5x Wilson); the village
+splits and builds two or three camp fires; (3) no rocks -> no fire pit, no Science Machine in either run (flint for the pickaxe
+came late or never; a spear needs rope, rope a Science Machine); (4) fires are still fed all through the day and the dusk
+(23 and 28 fuel_fire calls a run); (5) eat accepts what is no food ("nothing", a pine cone) and fails afterwards; a mandrake
+"gathered" is not in the pack; (6) hot (60-66 degrees) most of the time near the fire, the step-back reflex running often.
+Nobody was in the dark in either run; no Lua errors; a trap's catch was taken and eaten in both.

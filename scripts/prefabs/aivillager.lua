@@ -91,7 +91,7 @@ local function fn()
 
     inst.Label:SetFontSize(18)
     inst.Label:SetFont(BODYTEXTFONT)
-    inst.Label:SetWorldOffset(0, 3.3, 0)
+    inst.Label:SetWorldOffset(0, 2.7, 0)      -- (just over the head: at 3.3 a tag read as nobody's)
     inst.Label:SetColour(1, 1, 1)
     inst.Label:Enable(false)
 
@@ -99,6 +99,14 @@ local function fn()
     inst.aivbuild = net_string(inst.GUID, "aivillager.build", "aivbuilddirty")
     -- (its health, hunger and sanity, "now max now max now max": for whoever watches it - the Observer mod's badges)
     inst.aivstat = net_string(inst.GUID, "aivillager.stat", "aivstatdirty")
+    -- (what it carries, for the Observer mod: "slot|image|count|percent;..." - M.pack)
+    inst.aivinv = net_string(inst.GUID, "aivillager.inv", "aivinvdirty")
+    -- (what it has in mind, for the Observer mod: its goals, notes and latest diary lines as text; the places it
+    --  remembers as "name|x|z;..." - M.mindText, M.placesText)
+    inst.aivmem = net_string(inst.GUID, "aivillager.mem", "aivmemdirty")
+    inst.aivplaces = net_string(inst.GUID, "aivillager.places", "aivplacesdirty")
+    -- (its whole journal, an entry a line, for the Observer's journal view: M.journalText)
+    inst.aivjournal = net_string(inst.GUID, "aivillager.journal", "aivjournaldirty")
 
     -- (they live whether or not a player is near: DST puts entities far from every player to sleep - no brain, no
     --  tasks - which would stop the village whenever nobody watches)
@@ -146,6 +154,21 @@ local function fn()
     inst:AddComponent("eater")
     inst:AddComponent("temperature")
     inst.components.temperature.inherentinsulation = 30
+    -- (wet as a player gets: rain soaks them, a fire dries them; the game's own temperature and sanity components
+    --  read it - wet is colder and wears on the mind)
+    inst:AddComponent("moisture")
+    -- (the game's weapons and gear ask their holder's skill tree without checking it has one - a torch's blow did,
+    --  and the server went down: the user's world, 2026-11-18, torch.lua:207. A villager has no skills: this answers so)
+    inst.components.skilltreeupdater = {
+        inst = inst,
+        IsActivated = function() return false end,
+        IsValidSkill = function() return false end,
+        HasSkillTag = function() return false end,
+        CountSkillTag = function() return 0 end,
+        GetActivatedSkills = function() return {} end,
+        GetSkillXP = function() return 0 end,
+        GetAvailableSkillPoints = function() return 0 end,
+    }
     inst:AddComponent("aivneeds")
     inst:AddComponent("follower")
     inst.components.follower.keepleaderonattacked = true
@@ -169,6 +192,8 @@ local function fn()
     inst:ListenForEvent("onhitother", function(i) if i.aiv then i.aiv.hitT = GetTime() end end)
     inst:ListenForEvent("death", function(i, data)
         require("aivillagers/mind").onDeath(i, data)
+        local sp = TheWorld.components.aivillagerspawner
+        if sp then sp:OnDied(i) end
         i.components.inventory:DropEverything(true)
     end)
     inst:ListenForEvent("onremove", function(i)

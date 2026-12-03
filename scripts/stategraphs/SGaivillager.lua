@@ -21,10 +21,17 @@ local actionhandlers = {
             return inst.sg:HasStateTag("mining") and "mine" or "mine_start"
         end
     end),
+    ActionHandler(ACTIONS.DIG, function(inst)
+        if not inst.sg:HasStateTag("prework") then
+            return inst.sg:HasStateTag("digging") and "dig" or "dig_start"
+        end
+    end),
     ActionHandler(ACTIONS.PICK, longOrShort),
     ActionHandler(ACTIONS.PICKUP, "doshortaction"),
     ActionHandler(ACTIONS.EAT, "eat"),
     ActionHandler(ACTIONS.COOK, "dolongaction"),
+    ActionHandler(ACTIONS.HARVEST, "dolongaction"),     -- (a dish out of the crock pot, jerky off the rack)
+    ActionHandler(ACTIONS.DRY, "doshortaction"),
     ActionHandler(ACTIONS.ADDFUEL, "doshortaction"),
     ActionHandler(ACTIONS.GIVE, "give"),
     ActionHandler(ACTIONS.DROP, "doshortaction"),
@@ -51,6 +58,16 @@ local events = {
 }
 
 local function toIdle(inst) inst.sg:GoToState("idle") end
+-- THE ACTION A STATE IS FOR, and no other, is dropped when the state ends (five end to end runs, 2026-11-20: 47 times
+-- "there is no burning fire near to cook on" beside a burning fire). The busy tag goes when the action is done, the
+-- animation plays out for some frames more, and in those frames the task pushes the NEXT cook - which the end of
+-- this state then dropped as its own: a failed action, the fire given up for the rest of the task. Every third cook
+-- in a row, and every third log on a fire ("you gave up feeding the fire: it kept failing").
+local function holdAction(inst) inst.sg.statemem.action = inst:GetBufferedAction() end
+local function dropAction(inst)
+    local ba = inst:GetBufferedAction()
+    if ba ~= nil and ba == inst.sg.statemem.action then inst:ClearBufferedAction() end
+end
 local function idleOnAnimOver()
     return EventHandler("animover", function(inst) if inst.AnimState:AnimDone() then toIdle(inst) end end)
 end
@@ -177,6 +194,8 @@ local states = {
                     local x, y, z = inst.Transform:GetWorldPosition()
                     local sk = SpawnPrefab("skeleton")
                     if sk then sk.Transform:SetPosition(x, 0, z) end
+                    local sp = TheWorld.components.aivillagerspawner
+                    if sp and sk then sp:Mark(sk, inst.personid) end
                     local fx = SpawnPrefab("die_fx")
                     if fx then fx.Transform:SetPosition(x, 0, z) end
                     inst:Remove()
@@ -190,6 +209,7 @@ local states = {
         tags = {"doing", "busy"},
         onenter = function(inst)
             inst.components.locomotor:Stop()
+            holdAction(inst)
             inst.AnimState:PlayAnimation("pickup")
             inst.AnimState:PushAnimation("pickup_pst", false)
         end,
@@ -198,7 +218,7 @@ local states = {
             TimeEvent(9 * FRAMES, function(inst) inst.sg:RemoveStateTag("busy") end),
         },
         events = {idleOnQueueOver()},
-        onexit = function(inst) inst:ClearBufferedAction() end,
+        onexit = dropAction,
     },
 
     State{
@@ -206,6 +226,7 @@ local states = {
         tags = {"doing", "busy"},
         onenter = function(inst)
             inst.components.locomotor:Stop()
+            holdAction(inst)
             inst.AnimState:PlayAnimation("build_pre")
             inst.AnimState:PushAnimation("build_loop", true)
             inst.SoundEmitter:PlaySound("dontstarve/wilson/make_trap", "make")
@@ -220,7 +241,7 @@ local states = {
         events = {idleOnQueueOver()},
         onexit = function(inst)
             inst.SoundEmitter:KillSound("make")
-            inst:ClearBufferedAction()
+            dropAction(inst)
         end,
     },
 
@@ -290,6 +311,7 @@ local states = {
         tags = {"busy"},
         onenter = function(inst)
             inst.components.locomotor:Stop()
+            holdAction(inst)
             inst.AnimState:PlayAnimation("quick_eat_pre")
             inst.AnimState:PushAnimation("quick_eat", false)
         end,
@@ -306,7 +328,7 @@ local states = {
         events = {idleOnQueueOver()},
         onexit = function(inst)
             inst.SoundEmitter:KillSound("eating")
-            inst:ClearBufferedAction()
+            dropAction(inst)
         end,
     },
 
@@ -358,6 +380,38 @@ local states = {
         events = {
             EventHandler("animover", function(inst)
                 inst.AnimState:PlayAnimation("pickaxe_pst")
+                inst.sg:GoToState("idle", true)
+            end),
+        },
+    },
+
+    -- (a shovel: a berry bush, a grass tuft or a sapling out of the ground whole - the player's own animation)
+    State{
+        name = "dig_start",
+        tags = {"prework", "working"},
+        onenter = function(inst)
+            inst.Physics:Stop()
+            inst.AnimState:PlayAnimation("shovel_pre")
+        end,
+        events = {EventHandler("animover", function(inst) inst.sg:GoToState("dig") end)},
+    },
+    State{
+        name = "dig",
+        tags = {"prework", "digging", "working"},
+        onenter = function(inst)
+            inst.AnimState:PlayAnimation("shovel_loop")
+        end,
+        timeline = {
+            TimeEvent(15 * FRAMES, function(inst)
+                inst.SoundEmitter:PlaySound("dontstarve/wilson/dig")
+                inst:PerformBufferedAction()
+            end),
+            TimeEvent(22 * FRAMES, function(inst) inst.sg:RemoveStateTag("prework") end),
+            TimeEvent(30 * FRAMES, function(inst) inst.sg:RemoveStateTag("digging") end),
+        },
+        events = {
+            EventHandler("animover", function(inst)
+                inst.AnimState:PlayAnimation("shovel_pst")
                 inst.sg:GoToState("idle", true)
             end),
         },

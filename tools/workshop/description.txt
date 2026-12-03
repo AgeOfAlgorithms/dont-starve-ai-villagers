@@ -1,0 +1,62 @@
+[h1]⚠ This mod needs Proximity Comms and Koetama ⚠[/h1]
+[b]The villagers are AI characters. An admin needs the free [url=https://github.com/AgeOfAlgorithms/koetama]Koetama[/url] app running, with a language model set up (your own API key - DeepSeek, OpenAI, Anthropic, Gemini... - or a local model), plus the [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3819346216]Proximity Comms (Text and Voice Chat)[/url] mod.[/b] Without Koetama the villagers stand still with "Koetama not detected" over their heads.
+
+[h1]AI Villagers (Alpha)[/h1]
+
+Wilson, Willow, Wolfgang, Wendy and the others move into your world - not as players, but as survivors with minds of their own. They arrive at the portal with nothing, get hungry, fear the dark, and have to work out the Constant like anyone else: find flint, make an axe, light a fire before night, find food that lasts. Nobody scripts their day. Each one decides what to do next with its own AI, by its own nature - and talks about it, to the others and to you.
+
+Join my Discord for bug reports and suggestions:
+https://discord.gg/gNpRewdkxf
+
+[h2]Twelve survivors[/h2]
+Four live in the world by default; up to twelve can. [b]Wilson[/b] the tinkerer who wants a Science Machine, [b]Willow[/b] who keeps the fire (and likes it too much), mighty and always hungry [b]Wolfgang[/b], gloomy [b]Wendy[/b] who sees to the food, [b]Woodie[/b] the lumberjack, [b]Wickerbottom[/b] the planner, scheming [b]Maxwell[/b], [b]Wigfrid[/b] the hunter, [b]Webber[/b], [b]Winona[/b] the builder, silent [b]Wes[/b] and [b]WX-78[/b]. Each has a character, a job they lean towards, things they fear, and their own health and strength.
+
+[h2]What they do[/h2]
+[list]
+[*][b]Survive by their own choices[/b]: gather, chop, mine, craft tools, build a campfire or a fire pit, cook, eat, set traps on rabbit holes, dry meat, store things in a chest. They read their own survival book for recipes and methods.
+[*][b]Feel what you feel[/b]: hunger, health, sanity, cold, the dark. Charlie hits them as hard as she hits you. They can starve, and they can die.
+[*][b]Plan[/b]: each keeps goals with steps and checks them off, pins places worth remembering (a rabbit field, boulders, a spider den to avoid) and writes a journal.
+[*][b]Live together[/b]: they build one camp and come back to it before dark, share food and tools, ask each other for what they lack, shout when in trouble, and hold a meeting by the fire.
+[*][b]Fight or flee[/b]: each decides by its nature - Wigfrid charges, Wendy runs. They arm and armour themselves, help a neighbour who is attacked, and kite what is too strong.
+[*][b]Leave messages[/b]: they write on signs for each other - the way to the camp, where food is, what is dangerous.
+[*][b]Come back[/b]: a dead villager can be revived by another with a Telltale Heart; or, if you set it, they return through the portal after some days.
+[/list]
+
+[h2]Talk to them[/h2]
+[list]
+[*]Speak in the chat or out loud (speech to text through Koetama). A line with a villager's name in it reaches that one; "everyone" reaches all in earshot.
+[*]They answer in character, in speech bubbles and voices of their own, heard by everyone nearby - and only as far as a voice carries.
+[*]Ask for help, offer food, tell them where the gold is, argue with their plan. They may agree, or not: it is their decision.
+[*]They talk among themselves too, whether or not you are there.
+[/list]
+
+[h2]Requirements[/h2]
+[list]
+[*][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3819346216]Proximity Comms (Text and Voice Chat)[/url] 0.3.4 or later, turned on as well: the villagers hear and speak through it.
+[*]An [b]admin[/b] running [url=https://github.com/AgeOfAlgorithms/koetama]Koetama[/url] 0.5.16 or later with a language model set up and allowed for Don't Starve Together. Other players need nothing for that.
+[*]A capable model. The villagers choose among some thirty actions every turn; small models make poor survivors.
+[*]For voice, whoever speaks needs Koetama for speech to text. Typing works for everyone.
+[/list]
+
+[h2]Options[/h2]
+[list]
+[*][b]Villagers[/b]: how many live in the world, 0 to 12 (4 by default).
+[*][b]Pace[/b]: how often they decide what to do next - Quiet (only when spoken to or in danger), Calm, Lively (default) or Bustling.
+[*][b]They listen to[/b]: lines with their name, or everything said near them.
+[*][b]Talk among themselves[/b]: how many lines in a row they answer each other (off, 2, 4 or 8).
+[*][b]Calls in one turn[/b]: the most AI requests a single turn may take.
+[*][b]Name tags[/b]: each villager's name and what they are doing, over their head.
+[*][b]Starting kit[/b]: an axe, a torch and some berries to start with (off by default: they start with nothing, like players).
+[*][b]Come back after[/b]: never (only a Telltale Heart brings them back), or 1, 3 or 10 days.
+[/list]
+
+[h2]Multiplayer[/h2]
+Everyone on the server needs the mod (the server downloads it for them). Everyone sees the same villagers, and anyone nearby can talk to them. Only the admin needs Koetama and a language model.
+
+[h2]Before you play: the AI costs tokens[/h2]
+The villagers think with the language model the [b]admin[/b] chose in Koetama, all the time, even when nobody is near - and the admin pays for it. In my tests four villagers at the default pace made about 1,300 requests and used 12 to 15 million input tokens an hour (about four fifths of them cache hits, which most services bill at a fraction) and about 100 thousand output tokens. Fewer villagers and a calmer pace cost much less; "Quiet" costs nothing until someone speaks to them. Koetama's monthly limit protects you: when it is used up, the villagers stand still with "Koetama's AI budget ran out" over their heads. What players say near a villager is sent to that AI service - tell your players.
+
+[h2]Alpha[/h2]
+This is an early version, and the Constant is hard on them. They make tools, a fire and traps within minutes, but most villages still run short of food and starve within the first few days; they have not yet built a Science Machine on their own. They can also say odd things or misjudge a situation. Watching them try - and helping, or not - is the point for now. Bug reports and ideas are very welcome on Discord.
+
+MIT License. Source: [url=https://github.com/AgeOfAlgorithms/dont-starve-ai-villagers]github.com/AgeOfAlgorithms/dont-starve-ai-villagers[/url]

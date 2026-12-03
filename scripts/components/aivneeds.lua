@@ -40,9 +40,90 @@ function Needs:DoHunger(d) self.inst.components.hunger:DoDelta(d) end
 function Needs:DoSanity(d) self.inst.components.sanity:DoDelta(d) end
 function Needs:Insane() return self.inst.components.sanity:IsCrazy() end
 
--- in the dark as a player is: the engine's light watcher says so (what Charlie goes by)
+-- HOW FAR A FIRE'S LIGHT REACHES (units): by its size (the game's fire levels light a radius of 2, 3, 4, 5; a
+-- player stands lit to about 1.6 times that)
+function Needs.FireReach(fire)
+    local f = fire.components.fueled
+    if not f or f:IsEmpty() then return 0 end
+    local section = math.max(1, math.min(4, f.GetCurrentSection and f:GetCurrentSection() or 1))
+    return ({3.2, 4.8, 6.4, 8})[section]
+end
+
+local function burns(it)
+    if not it then return false end
+    if it.components.burnable and it.components.burnable:IsBurning() then return true end
+    if it.components.machine and it.components.machine:IsOn() and it.components.fueled and not it.components.fueled:IsEmpty() then return true end
+    return it.prefab == "minerhat" and it.components.fueled ~= nil and it.components.fueled.consuming == true
+end
+local function carriesLight(e)
+    local I = e.components.inventory
+    if not I then return false end
+    for _, it in pairs(I.equipslots) do if burns(it) then return true end end
+    return false
+end
+
+-- LIT BY ITS OWN RECKONING, whatever the engine says (which reckons light only near players): above ground by day
+-- and dusk and under a full moon; a burning light in its hand or on its head; someone right by it carrying one; a
+-- burning fire place within its light's reach; anything else ablaze right by it
+function Needs:OwnLight()
+    local inst = self.inst
+    local W = TheWorld.state
+    if not TheWorld:HasTag("cave") and (not W.isnight or W.isfullmoon) then return true end
+    if carriesLight(inst) then return true end
+    local x, y, z = inst.Transform:GetWorldPosition()
+    for _, e in ipairs(TheSim:FindEntities(x, y, z, 8.5, nil, {"INLIMBO"}, {"campfire", "fire", "player", "aivillager"})) do
+        if e ~= inst then
+            local d2 = inst:GetDistanceSqToInst(e)
+            if e:HasTag("campfire") then
+                local r = Needs.FireReach(e)
+                if r > 0 and d2 <= r * r then return true end
+            elseif (e:HasTag("player") or e:HasTag("aivillager")) then
+                if d2 <= 3.5 * 3.5 and carriesLight(e) then return true end
+            elseif d2 <= 4 * 4 and e.components.burnable and e.components.burnable:IsBurning() then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- in light: the engine's (near players) or its own reckoning
+function Needs:Lit()
+    return self.inst:IsInLight() or self:OwnLight()
+end
 function Needs:InDark()
-    return not self.inst:IsInLight()
+    return not self:Lit()
+end
+
+-- Charlie and the mind go by the engine's light: where that fails (far from players) and it is lit by its own
+-- reckoning, Charlie is kept off (the grue's own immunity) and the dark does not eat its mind
+function Needs:SyncLight()
+    local inst = self.inst
+    local own = (not inst:IsInLight()) and self:OwnLight()
+    if own == self.ownlit then return end
+    self.ownlit = own
+    local g, s = inst.components.grue, inst.components.sanity
+    if own then
+        if g then g:AddImmunity("aivlight") end
+        if s and s.SetLightDrainImmune then s:SetLightDrainImmune(true, "aivlight") end
+    else
+        if g then g:RemoveImmunity("aivlight") end
+        if s and s.SetLightDrainImmune then s:SetLightDrainImmune(false, "aivlight") end
+    end
+end
+
+-- wetness, 0 to 100, and whether the game counts it as wet (its own threshold, with some slack on the way down)
+function Needs:Wetness()
+    local m = self.inst.components.moisture
+    if not m then return 0, false end
+    return m:GetMoisture(), m:IsWet()
+end
+
+-- its temperature in the game's degrees, and the two lines it hurts beyond (freezing below, overheating above)
+function Needs:Degrees()
+    local t = self.inst.components.temperature
+    if not t then return nil end
+    return t:GetCurrent(), 0, t.overheattemp or 70
 end
 
 function Needs:Temp()
@@ -73,6 +154,12 @@ local SHADOWS = {"crawlinghorror", "crawlinghorror", "terrorbeak"}
 function Needs:OnUpdate(dt)
     local inst = self.inst
     if self.paused or inst.components.health:IsDead() then return end
+    -- (its light, reckoned twice a second)
+    self.lightT = (self.lightT or 0) - dt
+    if self.lightT <= 0 then
+        self.lightT = 0.5
+        self:SyncLight()
+    end
     -- the insane are hunted by shadow creatures, as players are: one comes now and then, two at most at once; they
     -- lose interest when its mind is back (the creature's own rule, by the villager's sanity)
     for sh in pairs(self.shadows) do

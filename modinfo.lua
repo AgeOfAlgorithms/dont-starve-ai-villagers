@@ -6,6 +6,8 @@ dst_compatible = true
 all_clients_require_mod = true
 client_only_mod = false
 priority = -10
+icon_atlas = "modicon.xml"
+icon = "modicon.tex"
 server_filter_tags = {"ai", "villagers", "npc"}
 
 description = [[Survivors with minds of their own. Wilson, Willow, Wolfgang and the others live in your world as villagers: they get hungry, fear the dark, gather, chop, mine, craft tools, build a camp, cook, keep the fire, fight or flee - and decide all of it themselves, each by their own nature. Talk to them and they answer; ask for help and they may give it, or not.
@@ -30,7 +32,7 @@ configuration_options =
         default = 4,
     },
     {
-        name = "pace", label = "Pace", hover = "How often villagers decide what to do next (AI requests a minute for the whole village). Danger is always answered at once.",
+        name = "pace", label = "Pace", hover = "How often villagers decide what to do next. Danger is always answered at once.",
         options = {
             {description = "Quiet", data = "quiet", hover = "Only when spoken to or in danger."},
             {description = "Calm", data = "calm", hover = "About 3 decisions a minute."},
@@ -41,7 +43,7 @@ configuration_options =
     },
     {
         name = "hears", label = "They listen to",
-        hover = "Without a Koetama that scores (0.5.14 or later; with one, they hear everything near and answer what concerns them): lines with their name, or everything said near them.",
+        hover = "Which lines said near them villagers answer. Only matters with a Koetama older than 0.5.14.",
         options = {
             {description = "Their name", data = "engaged"}, {description = "Everything near", data = "near"},
         },
@@ -57,6 +59,15 @@ configuration_options =
         default = 2,
     },
     {
+        name = "rounds", label = "Calls in one turn",
+        hover = "The most AI requests a villager's single turn may take (writing in its journal, pinning a place, setting goals and reading the book each take one before the task it chooses).",
+        options = {
+            {description = "3", data = 3}, {description = "5", data = 5}, {description = "10", data = 10},
+            {description = "16", data = 16},
+        },
+        default = 10,
+    },
+    {
         name = "tags", label = "Name tags", hover = "Each villager's name and what they are doing, over their head.",
         options = {{description = "On", data = true}, {description = "Off", data = false}},
         default = true,
@@ -68,11 +79,11 @@ configuration_options =
     },
     {
         name = "respawn_days", label = "Come back after",
-        hover = "A villager who died comes back through the portal after this many days.",
+        hover = "Never: a dead villager stays dead until another one brings them back with a Telltale Heart given to their remains. Otherwise they also come back through the portal after this many days.",
         options = {
             {description = "Never", data = 0}, {description = "1 day", data = 1}, {description = "3 days", data = 3},
             {description = "10 days", data = 10},
         },
-        default = 3,
+        default = 0,
     },
 }

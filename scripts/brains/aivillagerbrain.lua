@@ -30,13 +30,74 @@ function TaskNode:Visit()
     self:Sleep(0.25)
 end
 
+-- KITING (mind.lua's kite): while the foe is about to strike - winding up, or its next blow nearly due - and the
+-- villager is within its reach, it runs straight away from it; otherwise this node fails and the fight node below
+-- goes in and hits. A blow of its own already under way is finished first.
+local KITE_LEAD = 0.7           -- s before the foe's next blow is due that it starts to back off
+local KITE_MARGIN = 2.5         -- how far beyond the foe's reach it gets
+local KiteNode = Class(BehaviourNode, function(self, inst)
+    BehaviourNode._ctor(self, "Kite")
+    self.inst = inst
+end)
+local function foeReach(inst, foe)
+    local c = foe.components.combat
+    local r = (c.hitrange or c.attackrange or 2) + (foe.Physics and foe.Physics:GetRadius() or 0)
+        + (inst.Physics and inst.Physics:GetRadius() or 0)
+    return r
+end
+local function foeStrikes(foe)
+    local c = foe.components.combat
+    if c.target == nil then return false end                    -- (it is not fighting anyone: nothing to dodge)
+    if foe.sg and (foe.sg:HasStateTag("attack") or foe.sg:HasStateTag("abouttoattack")) then return true end
+    local last, period = c.laststartattacktime, c.min_attack_period or 2
+    return last == nil or last + period - GetTime() < KITE_LEAD
+end
+function KiteNode:Visit()
+    local inst = self.inst
+    local v = inst.aiv
+    local foe = inst.components.combat.target
+    if not (v and v.kite and foe and foe:IsValid() and foe.components.combat) then
+        self.status = FAILED
+        return
+    end
+    if inst.sg:HasStateTag("busy") then                         -- (its own blow, or being hit: nothing to steer)
+        self.status = self.running and RUNNING or FAILED
+        return
+    end
+    local d = math.sqrt(inst:GetDistanceSqToInst(foe))
+    local out = foeReach(inst, foe) + KITE_MARGIN
+    if foeStrikes(foe) and d < out then
+        local away = inst:GetAngleToPoint(foe.Transform:GetWorldPosition()) + 180
+        local x, _, z = inst.Transform:GetWorldPosition()
+        for _, turn in ipairs({0, 40, -40, 80, -80}) do         -- (not into water or off the world's edge)
+            local a = (away + turn) * DEGREES
+            if TheWorld.Map:IsPassableAtPoint(x + math.cos(a) * 3, 0, z - math.sin(a) * 3) then away = away + turn break end
+        end
+        inst:ClearBufferedAction()
+        inst.components.locomotor:RunInDirection(away)
+        self.running = true
+        self.status = RUNNING
+        return
+    end
+    if self.running then
+        self.running = nil
+        inst.components.locomotor:Stop()
+    end
+    self.status = FAILED
+end
+
 local VillagerBrain = Class(Brain, function(self, inst) Brain._ctor(self, inst) end)
 
 function VillagerBrain:OnStart()
     local inst = self.inst
     local function v() return inst.aiv end
     local function fleeFrom() local a = v() return a and a.flee and a.flee.from:IsValid() and a.flee.from or nil end
-    local function leader() return inst.components.follower:GetLeader() end
+    local function leader()
+        local l = inst.components.follower:GetLeader()
+        if l then return l end
+        local c = v() and v().chase                             -- (a creature it keeps up with: mind.lua's follow)
+        return c and c:IsValid() and c or nil
+    end
     -- (at night with nothing to do they keep to the fire's light, not to the camp's wide round - seen in game: an idle
     --  villager wandered out of a low fire's light again and again)
     local fireAt, fireT
@@ -49,18 +110,37 @@ function VillagerBrain:OnStart()
         end
         return fireAt
     end
+    local nearT, nearIs
+    local function fireNear()
+        if not nearT or GetTime() - nearT > 2 then
+            nearT = GetTime()
+            local f = T.firePlace(inst, {skip = {}}, true)
+            nearIs = f ~= nil and inst:GetDistanceSqToInst(f) < 144
+        end
+        return nearIs
+    end
     local root = PriorityNode({
         WhileNode(function() return v() == nil or v().frozen ~= nil end, "frozen", StandStill(inst)),
         WhileNode(function() return fleeFrom() ~= nil end, "flee",
             RunAway(inst, {getfn = fleeFrom}, 12, 18)),
+        KiteNode(inst),
         WhileNode(function() return inst.components.combat.target ~= nil end, "fight",
             ChaseAndAttack(inst, 25, 45)),
         -- (someone said its name: it stops and listens for a moment, then goes on)
         WhileNode(function() return v().holdUntil ~= nil and GetTime() < v().holdUntil end, "listen", StandStill(inst)),
         TaskNode(inst),
         Follow(inst, leader, 2, 3.5, 7, true),
-        WhileNode(function() return not inst.sg:HasStateTag("resting") and nightFire() ~= nil end, "by the fire",
-            Wander(inst, nightFire, 2.5, {minwalktime = 0.5, randwalktime = 1, minwaittime = 5, randwaittime = 8})),
+        -- THE FIRE DANCE (the user, 2026-11-19, four times: "they keep repeating standing right next to the flames
+        -- and then getting out of the way and then back in" ... "still doing the fire dance. Why can't you fix this
+        -- bug?"). It was HERE, and three fixes went into the reflex and the tasks instead: with nothing to do at
+        -- night this node let them wander within 2.5 m of the fire - into its heat - and the reflex stepped them
+        -- back out, every few seconds, all night; by day the idle wander below did the same round the camp, whose
+        -- middle is the fire. Found only when the dance was run as a test with every change of task traced
+        -- (tools/devtest/firedance.lua: 15 steps back in 44 s at night, each begun with NO task in hand).
+        -- Now: with nothing to do they stand where they are - at night always (where a task or the reflexes left
+        -- them is in the light and out of the heat), by day when a fire burns within 12 m.
+        WhileNode(function() return not inst.sg:HasStateTag("resting") and (nightFire() ~= nil or fireNear()) end, "by the fire",
+            StandStill(inst)),
         WhileNode(function() return not inst.sg:HasStateTag("resting") end, "idle",
             -- (around the camp for those who know it; with no camp, or not knowing it, where they are - not back to
             --  the portal: seen in game, an idle villager drifted 20 units from its work toward the portal)

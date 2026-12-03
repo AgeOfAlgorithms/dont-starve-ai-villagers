@@ -106,7 +106,7 @@ class Proxy(http.server.BaseHTTPRequestHandler):
         system = next((str(m.get('content', '')) for m in msgs if m.get('role') == 'system'), '')
         print(json.dumps({'system': system[:160], 'last': msgs[-1] if msgs else None, 'said': msg.get('content'),
                           'calls': [(c['function']['name'], c['function'].get('arguments')) for c in msg.get('tool_calls') or []],
-                          'used': used, 'patched': PATCHED[0]}, ensure_ascii=False), flush=True)
+                          'used': used, 'patched': PATCHED[0]}), flush=True)     # (ascii: the console is cp1252 - a dash killed the request)
         if stream:
             chunks = []
             if msg.get('content'):
