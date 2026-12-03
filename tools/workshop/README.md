@@ -1,5 +1,7 @@
 # Publishing AI Villagers to the Steam Workshop
 
+- **Item:** 3850013811 (https://steamcommunity.com/sharedfiles/filedetails/?id=3850013811), first published
+  2026-12-03 as friends only.
 - **Title:** AI Villagers (Alpha)
 - **Description:** `description.txt` (Steam BBCode), pasted on the item's page.
 - **Change notes:** `notes/<version>.txt`.
@@ -7,7 +9,7 @@
 - **Screenshots:** `screenshots/*.jpg` (1920 x 1080), in their numbered order: 1_talk, 2_work, 3_camp, 4_trap, 5_fight,
   6_night, 7_torches.
 - **Mod icon:** `modicon.tex` / `modicon.xml` in the mod's root (from `modicon.png`; `icon_512.png` is the same, big).
-- **Tags:** Character, Interface (DST's own), and "all_clients_require_mod".
+- **Tags:** all_clients_require_mod, character, version:<the version>.
 - **Required item:** Proximity Comms (Text and Voice Chat), id 3819346216 - add it under "Add/Remove Required Items".
 
 ## Remaking the pictures
@@ -20,7 +22,10 @@
 
 ## Uploading
 
-Upload from the folder `sh tools/install.sh` makes (only what the game loads - never `tools/`), with the game's name
-"(local dev)" taken off the mod's name. Upload hidden first, try it with a friend, then make it public.
-The numbers under "the AI costs tokens" are from the runs of 2026-11-20/21 (four villagers, pace Lively, DeepSeek):
-re-measure them when the prompts change much.
+`python tools/stage.py` stages what the game loads in `dist/aivillagers` (with `mod.manifest`; never `tools/` or the
+Observer). Upload that folder with the steam-workshop-publish skill's `workshop.py publish --app 322330 --item
+3850013811 --content dist/aivillagers --notes tools/workshop/notes/<version>.txt --retag version:=<version>` (DST reads
+the Workshop version from the `version:` tag). Tags: all_clients_require_mod, character, version:<x>.
+The screenshots are staged scenes: the villagers' actions are the mod's own functions, their lines were written for
+the pictures. The numbers under "the AI costs tokens" are from the run of 2026-12-02 (four villagers, pace Lively,
+DeepSeek, 29 minutes): re-measure them when the prompts change much.
