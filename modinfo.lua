@@ -1,6 +1,6 @@
 name = "AI Villagers"
 author = "McPuppetFace"
-version = "0.1.0"
+version = "0.1.1"
 api_version = 10
 dst_compatible = true
 all_clients_require_mod = true

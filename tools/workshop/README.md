@@ -1,7 +1,7 @@
 # Publishing AI Villagers to the Steam Workshop
 
 - **Item:** 3850013811 (https://steamcommunity.com/sharedfiles/filedetails/?id=3850013811), first published
-  2026-12-03 as friends only.
+  2026-12-03 as friends only; public since 0.1.1 (2026-12-03).
 - **Title:** AI Villagers (Alpha)
 - **Description:** `description.txt` (Steam BBCode), pasted on the item's page.
 - **Change notes:** `notes/<version>.txt`.

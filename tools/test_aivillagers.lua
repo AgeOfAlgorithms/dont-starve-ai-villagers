@@ -288,6 +288,46 @@ do
     check("coast: each bank with the side its water is on", txt:find("the water is on the " .. S.dir(10, 0) .. " side of these", 1, true) ~= nil
         and txt:find("the water is on the " .. S.dir(-10, 0) .. " side of these", 1, true) ~= nil, txt)
     check("coast: none far from water", S.coastText(nil) == nil)
+    -- the walk itself (T.roundWater), a step at a time as the brain makes it: from one bank to the other it keeps to
+    -- land and ends on the other bank with nothing but land between it and the thing - also on a coast where the game calls no line of more than 5 m "clear" (a jagged shore:
+    -- every line clips a corner), which once sent it straight at the water
+    local okT, T = pcall(require, "aivillagers/tasks")
+    check("the tasks load without the game", okT, T)
+    if okT then
+        local keepV = rawget(_G, "Vector3")
+        _G.Vector3 = function(x, y, z) return {x = x, y = y, z = z} end
+        local clear0 = TheWorld.Pathfinder.IsClear
+        for _, jagged in ipairs({false, true}) do
+            TheWorld.Pathfinder.IsClear = function(self, ax, _, az, bx, _, bz)
+                if jagged and (ax - bx) ^ 2 + (az - bz) ^ 2 > 25 then return false end
+                return clear0(self, ax, 0, az, bx, 0, bz)
+            end
+            local pos, dest = {x = 2, z = 2}, nil
+            local walker = {aiv = {}, components = {locomotor = {GoToPoint = function(_, p) dest = p end}},
+                sg = {HasStateTag = function() return false end}, Transform = {GetWorldPosition = function() return pos.x, 0, pos.z end}}
+            local task, wet, steps, res, walked = {skip = {}}, false, 0, nil, 0
+            repeat
+                steps = steps + 1
+                res = T.roundWater(walker, task, 22, 2)
+                if res == true and dest then
+                    local dx, dz = dest.x - pos.x, dest.z - pos.z
+                    local d = math.sqrt(dx * dx + dz * dz)
+                    local step = math.min(1.5, d)
+                    if d > 0 then pos.x, pos.z = pos.x + dx / d * step, pos.z + dz / d * step end
+                    walked = walked + step
+                    -- (wet: on a tile whose middle is water. The fixture's banks run through the middles of
+                    --  the tiles at x = 6 and 14 and z = 30, which the flood - rightly, by their middles - calls land)
+                    if pos.x > 8 and pos.x < 12 and pos.z < 28 then wet = true end
+                end
+            until res ~= true or steps > 400
+            local left = math.sqrt((pos.x - 22) ^ 2 + (pos.z - 2) ^ 2)
+            check("the walk round the channel arrives over land" .. (jagged and " (a jagged coast)" or ""),
+                res == false and pos.x > 13.9 and S.clearLine(walker, pos.x, pos.z, 22, 2) and not wet and walked < 120,
+                ("answer %s, %.1f m left, at %.1f %.1f, wet %s, walked %.0f m in %d steps"):format(tostring(res), left, pos.x, pos.z, tostring(wet), walked, steps))
+        end
+        TheWorld.Pathfinder.IsClear = clear0
+        _G.Vector3 = keepV
+    end
     -- (an island: water all round it)
     local sea = water
     water = function(x, z) return sea(x, z) or (math.abs(x - 60) < 12 and math.abs(z - 60) < 12 and not (math.abs(x - 60) < 4 and math.abs(z - 60) < 4)) end

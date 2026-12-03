@@ -1,0 +1,8 @@
+[h2]0.1.1[/h2]
+Villagers find their way round water.
+[list]
+[*]When something a villager wants lies across water (an item, a tree, a person, a foe), it walks round by land instead of running at the shore and standing there. This also holds for following someone and for a fight.
+[*]When there is no way on foot (an island, a far bank), the villager is told so at once and decides on something else. A villager following someone who can no longer be reached stops and knows why.
+[*]A long way round an inlet is no longer given up half way, and a fight is not dropped while the villager walks round to its foe.
+[/list]
+Known: a way round of more than about 120 m counts as no way.

@@ -39,8 +39,13 @@ local function onLoad(inst, data)
     end
 end
 
+-- (a foe is let go beyond 45 m - but not while it walks the way round water to it, which may lead further off than
+--  that before it leads there: the brain's RoundNode marks the time. A fight with a rabbit 24 m off across an inlet
+--  was dropped at the head of the inlet, 49 m from it, tools/devtest/roundwater.lua 2026-12-03)
 local function keepTarget(inst, target)
-    return inst.components.combat:CanTarget(target) and inst:IsNear(target, 45)
+    local v = inst.aiv
+    local far = (v and v.roundT and GetTime() - v.roundT < 1.5) and 130 or 45
+    return inst.components.combat:CanTarget(target) and inst:IsNear(target, far)
         and not (inst.aiv and (inst.aiv.flee or inst.aiv.frozen))
 end
 

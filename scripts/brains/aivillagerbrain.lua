@@ -86,6 +86,41 @@ function KiteNode:Visit()
     self.status = FAILED
 end
 
+-- ROUND THE WATER, for what the brain itself walks to: a foe, someone followed (the user, 2026-12-03: "are they able
+-- to recognize when water blocks their path? This is the ultimate goal"). The game's own walk makes for it in a
+-- straight line and, on a long way round, stands at the shore. With water on the line this node walks the way on
+-- foot a stretch at a time (T.roundWater, as the tasks do) and the nodes below never start; with no way at all it
+-- says so once (onNoWay) - the villager is told, and stops following or fighting. Else it fails: the line is clear.
+local RoundNode = Class(BehaviourNode, function(self, inst, target, onNoWay)
+    BehaviourNode._ctor(self, "RoundWater")
+    self.inst, self.target, self.onNoWay = inst, target, onNoWay
+    self.task = {skip = {}}
+end)
+function RoundNode:Visit()
+    local inst = self.inst
+    local e = self.target()
+    if not (inst.aiv and e and e:IsValid() and e.Transform) or inst.sg:HasStateTag("busy") then
+        self.task.route = nil
+        self.status = FAILED
+        return
+    end
+    local ex, _, ez = e.Transform:GetWorldPosition()
+    -- (back from another node's walk: the stretch is set out anew, not taken as under way)
+    if self.task.route and (not self.lastT or GetTime() - self.lastT > 0.6) then self.task.route.wp = nil end
+    local ok, round = pcall(T.roundWater, inst, self.task, ex, ez, true)
+    if not ok then print("[AI Villagers] round the water: " .. tostring(round)) round = false end
+    if round == true then
+        self.lastT = GetTime()
+        inst.aiv.roundT = self.lastT
+        self.status = RUNNING
+        self:Sleep(0.25)
+        return
+    end
+    self.task.route = nil
+    if round == nil then pcall(self.onNoWay, e) end
+    self.status = FAILED
+end
+
 local VillagerBrain = Class(Brain, function(self, inst) Brain._ctor(self, inst) end)
 
 function VillagerBrain:OnStart()
@@ -124,11 +159,14 @@ function VillagerBrain:OnStart()
         WhileNode(function() return fleeFrom() ~= nil end, "flee",
             RunAway(inst, {getfn = fleeFrom}, 12, 18)),
         KiteNode(inst),
+        RoundNode(inst, function() return inst.components.combat.target end,
+            function(e) require("aivillagers/mind").cutOff(inst, e, "fight") end),
         WhileNode(function() return inst.components.combat.target ~= nil end, "fight",
             ChaseAndAttack(inst, 25, 45)),
         -- (someone said its name: it stops and listens for a moment, then goes on)
         WhileNode(function() return v().holdUntil ~= nil and GetTime() < v().holdUntil end, "listen", StandStill(inst)),
         TaskNode(inst),
+        RoundNode(inst, leader, function(e) require("aivillagers/mind").cutOff(inst, e, "follow") end),
         Follow(inst, leader, 2, 3.5, 7, true),
         -- THE FIRE DANCE (the user, 2026-11-19, four times: "they keep repeating standing right next to the flames
         -- and then getting out of the way and then back in" ... "still doing the fire dance. Why can't you fix this

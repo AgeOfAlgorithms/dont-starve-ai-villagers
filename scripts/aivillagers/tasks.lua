@@ -83,6 +83,13 @@ local FIND_NOT = {"INLIMBO", "FX", "NOCLICK", "DECOR", "player", "aivillager", "
 -- the nearest entity within r that test(e) takes, never one the task gave up on
 function T.find(inst, task, r, test, must, cant)
     local x, y, z = inst.Transform:GetWorldPosition()
+    -- (on the way round water to one it chose: that one still, though the way leads further from it than r for a
+    --  while, and though from here another may look nearer)
+    local tg, rt = task.target, task.route
+    if rt and tg and tg:IsValid() and tg.Transform and not task.skip[tg] and GetTime() - rt.t < 60 then
+        local tx, _, tz = tg.Transform:GetWorldPosition()
+        if (rt.tx - tx) ^ 2 + (rt.tz - tz) ^ 2 <= 16 and reachable(tg) and test(tg) then return tg end
+    end
     local clear, cd
     local rest = {}
     for _, e in ipairs(TheSim:FindEntities(x, y, z, r, must, cant or FIND_NOT)) do
@@ -209,9 +216,14 @@ end
 -- ROUND THE WATER: with water on the straight line to (px, pz), the next stretch of the way on foot (S.route) is
 -- walked instead. true: it is on that way (nothing else to do this step); false: the line is clear - go on as
 -- usual; nil: there is no way
-function T.roundWater(inst, task, px, pz)
+-- keep (the brain's own walks, to a foe or to someone followed): a way once begun is walked to its end though the
+-- line comes clear on the way - at the head of an inlet "clear" comes and goes with every step, and the walk below
+-- this one (the game's chase) and this one took turns: 45 s to a rabbit 24 m off and never there, the suite of
+-- 2026-12-03
+function T.roundWater(inst, task, px, pz, keep)
     local x, _, z = inst.Transform:GetWorldPosition()
-    if S.clearLine(inst, x, z, px, pz) then task.route = nil return false end
+    local held = keep and task.route and (task.route.tx - px) ^ 2 + (task.route.tz - pz) ^ 2 <= 16 and now() - task.route.t < 60
+    if not held and S.clearLine(inst, x, z, px, pz) then task.route = nil return false end
     -- (the user, 2026-11-19, the evening this was written: "wolfgang is stuck. it just goes back and forth between
     --  fire and picking up seed" - one gather call, a minute of it. Run as a test, tools/devtest/shoreseeds.lua: 131
     --  turns to and fro and no seed. The game calls a line "not clear" when it clips a corner of a jagged coast,
@@ -219,7 +231,7 @@ function T.roundWater(inst, task, px, pz)
     --  farthest one it could see was the one BEHIND it - and from there the last one again. Three rules now:
     --  the last 6 m are walked straight; a way is only ever followed FORWARD; and with nothing ahead to walk to,
     --  it goes straight - what truly can't be reached is given up by the watch on walks that get no nearer)
-    if (px - x) ^ 2 + (pz - z) ^ 2 < 36 then return false end
+    if (px - x) ^ 2 + (pz - z) ^ 2 < 36 then task.route = nil return false end
     local r = task.route
     if not (r and (r.tx - px) ^ 2 + (r.tz - pz) ^ 2 <= 16 and now() - r.t < 60) then
         r = S.route(inst, px, pz)
@@ -233,9 +245,17 @@ function T.roundWater(inst, task, px, pz)
     for k = last, r.k, -1 do
         if S.clearLine(inst, x, z, r.pts[k].x, r.pts[k].z) then wk = k break end
     end
-    if not wk then return false end
+    -- (none of them "clear" - at the head of an inlet every line clips a corner of water: the NEXT spot of the way
+    --  all the same, which is the tile beside this one, land by the flood. Going straight for the thing here was
+    --  the walk into the water: the suite of 2026-12-03, tools/devtest/roundwater.lua, a gather round a 100 m inlet
+    --  given up half way as "no way")
+    if not wk then wk = math.min(r.k, last) end
+    if wk < 1 then return false end
     if (r.pts[wk].x - x) ^ 2 + (r.pts[wk].z - z) ^ 2 < 2.25 then
-        if wk >= last then return false end                     -- (at the last spot before the thing: straight on)
+        if wk >= last then                                      -- (at the last spot before the thing: straight on)
+            if keep then task.route = nil end
+            return false
+        end
         wk = wk + 1                                             -- (on to the next: neighbouring land, by the flood)
     end
     r.k = wk

@@ -550,6 +550,9 @@ function CALLS.attack(inst, a)
     if S.outOfReach(e) and inst:GetDistanceSqToInst(e) > inst.components.combat:CalcAttackRangeSq(e) + 1 then
         return ("error: the %s is on the water: out of reach on foot, and you fight hand to hand"):format(S.nameOf(e))
     end
+    if not S.outOfReach(e) and S.cutOff(inst, e) then
+        return ("error: the %s you see is across water: there is no way to it on foot within %d m of you (it may come to you)"):format(S.nameOf(e), S.FLOOD_TILES * 4)
+    end
     local v = inst.aiv
     v.flee, v.kite = nil, nil
     v.fightChosen = now()
@@ -882,12 +885,18 @@ function CALLS.follow(inst, a)
             end
         end
         if not best then return "error: nobody and nothing that moves by that name within " .. C.SEARCH .. " m" end
+        if not S.outOfReach(best) and S.cutOff(inst, best) then
+            return ("error: the %s you see is across water: there is no way to it on foot within %d m of you"):format(S.nameOf(best), S.FLOOD_TILES * 4)
+        end
         T.stop(inst)
         calm(inst)
         inst.aiv.chase = best
         return "ok: you follow the " .. S.nameOf(best) .. " wherever it goes"
     end
     if not seen then return "error: you can't see " .. S.nameOf(who) .. " from here: go to them first (go_to), or shout" end
+    if S.cutOff(inst, who) then
+        return ("error: %s is across water: there is no way to them on foot within %d m of you"):format(S.nameOf(who), S.FLOOD_TILES * 4)
+    end
     T.stop(inst)
     inst.aiv.flee, inst.aiv.chase = nil, nil
     inst.components.follower:SetLeader(who)
@@ -1504,6 +1513,27 @@ function M.tellAll(text, but)
     for _, o in ipairs(Village.list()) do
         if o ~= but then M.told(o, text, false) end
     end
+end
+
+-- WATER BETWEEN, and no way round it on foot, to someone it follows or something it fights (the brain's RoundNode):
+-- it stops, and is told why - it does not stand at the shore
+function M.cutOff(inst, e, what)
+    local v = inst.aiv
+    if not v then return end
+    local name = S.nameOf(e)
+    local person = e:HasTag("player") or e:HasTag("aivillager")
+    if what == "fight" then
+        inst.components.combat:DropTarget()
+        v.kite = nil
+        v.news[#v.news + 1] = ("You broke off the fight with %s%s: water lies between you, and there is no way round it on foot within %d m."):format(
+            person and "" or "the ", name, S.FLOOD_TILES * 4)
+    else
+        v.chase = nil
+        inst.components.follower:SetLeader(nil)
+        v.news[#v.news + 1] = ("You stopped following %s%s: water lies between you, and there is no way round it on foot within %d m."):format(
+            person and "" or "the ", name, S.FLOOD_TILES * 4)
+    end
+    v.due = true
 end
 
 function M.taskEnded(inst, task, text, failed)
