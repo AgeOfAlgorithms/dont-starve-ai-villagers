@@ -1,6 +1,8 @@
-"""Stages what the game loads in dist/aivillagers, for the Steam Workshop (never tools/, the Observer or the docs' sources).
+"""Stages what the game loads, for the Steam Workshop (never tools/ or the docs' sources): the mod in dist/aivillagers,
+or the Observer (a Workshop item of its own) in dist/aivillagers_observer.
 
-    python tools/stage.py        (from the mod's folder; prints the staged folder and the version)
+    python tools/stage.py             (from the mod's folder; prints the staged folder and the version)
+    python tools/stage.py observer
 
 mod.manifest is written too (DST's Mod Uploader makes it; DST loads a Workshop mod's scripts only when their paths are
 in it): "MNFS", version 1, the file count, then each file's path hash (sdbm of the lower-case path with "/", every file
@@ -11,11 +13,15 @@ import os
 import re
 import shutil
 import struct
+import sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-STAGE = os.path.join(ROOT, "dist", "aivillagers")
-FILES = ["modinfo.lua", "modmain.lua", "modicon.tex", "modicon.xml", "LICENSE", "README.md"]
-DIRS = ["scripts"]
+
+OBSERVER = len(sys.argv) > 1 and sys.argv[1] == "observer"
+SRC = os.path.join(ROOT, "observer") if OBSERVER else ROOT
+STAGE = os.path.join(ROOT, "dist", "aivillagers_observer" if OBSERVER else "aivillagers")
+FILES = ["modinfo.lua", "modmain.lua", "modicon.tex", "modicon.xml"] + ([] if OBSERVER else ["README.md"])
+DIRS = ["scripts", "images"] if OBSERVER else ["scripts"]
 
 
 def sdbm(s):
@@ -36,9 +42,11 @@ def stage():
         shutil.rmtree(STAGE)
     os.makedirs(STAGE)
     for f in FILES:
-        shutil.copy2(os.path.join(ROOT, f), os.path.join(STAGE, f))
+        shutil.copy2(os.path.join(SRC, f), os.path.join(STAGE, f))
+    shutil.copy2(os.path.join(ROOT, "LICENSE"), os.path.join(STAGE, "LICENSE"))
     for d in DIRS:
-        shutil.copytree(os.path.join(ROOT, d), os.path.join(STAGE, d), ignore=shutil.ignore_patterns("__pycache__"))
+        # (the pictures' .png sources stay behind: the game loads the .tex and .xml)
+        shutil.copytree(os.path.join(SRC, d), os.path.join(STAGE, d), ignore=shutil.ignore_patterns("__pycache__", "*.png"))
     modinfo = open(os.path.join(STAGE, "modinfo.lua"), encoding="utf-8").read()
     if "(local dev)" in modinfo:
         raise SystemExit("the staged modinfo.lua is a local dev copy's")

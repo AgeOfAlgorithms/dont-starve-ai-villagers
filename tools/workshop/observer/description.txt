@@ -1,0 +1,56 @@
+[h1]This is an add-on for AI Villagers[/h1]
+[b]It does nothing by itself. You need [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3850013811]AI Villagers[/url] (and what that needs: Proximity Comms, and Koetama with a language model). Observer mode is for admins.[/b]
+
+[h1]AI Villagers Observer[/h1]
+
+The villagers of AI Villagers live their own lives, mostly where you are not. This mod lets you watch them: step out of your body, follow any villager wherever they go, and see what they carry, what they plan and what they have written down - by day or night, from as far up as you like.
+
+Made for watching a village over hours, and for streaming or recording it.
+
+Join my Discord for bug reports and suggestions:
+https://discord.gg/gNpRewdkxf
+
+[h2]Observer mode (F5)[/h2]
+[list]
+[*]Your body lies down asleep where you stand and stays there, safe, until you come back to it with F5.
+[*]You are unseen and untouchable: no hunger, no harm, nothing hunts you, and the villagers never see or hear you.
+[*]The world stays alive around whoever you watch, so a villager far from every player still lives on while you follow them.
+[/list]
+
+[h2]Follow a villager[/h2]
+[list]
+[*]The [ and ] keys take the camera to the previous or the next villager.
+[*]Their health, hunger and sanity show where yours were; what they hold, wear and carry shows where your pack was.
+[*]On the left, their mind: their goals, their latest diary lines and the places they pinned, with how far and which way each is.
+[*][b]J[/b] opens their whole journal, a page at a time.
+[*]Click a sign to read what a villager wrote on it.
+[/list]
+
+[h2]See more[/h2]
+[list]
+[*][b]A far zoom[/b]: pull the camera back much further than the game allows (up to 300; the game's own limit is 50), with no clouds in the way.
+[*][b]Night you can see through[/b]: night still looks like night, but nothing in it is hidden from you. Only on your screen: the villagers still need their fire, and Charlie still comes for them in the dark.
+[*][b]The villagers' map[/b]: while you observe, the map grows by what the villagers see, not by where you are. Every villager is on it, and so are the places each one pinned, in that villager's own colour. Hover a pin to read what the villager wrote about the place, and whose pin it is.
+[*][b]Free camera[/b] (the \ key): stop following and walk about unseen, fast.
+[/list]
+
+[h2]For streaming[/h2]
+A hand that points where your mouse is and presses when you click, for a stream or a recording that does not show the mouse. Turn it on in the mod's settings ("Finger pointer"); F6 shows and hides it.
+
+[h2]Keys and options[/h2]
+[list]
+[*]F5 observer mode, [ and ] previous and next villager, J journal, \ free camera, F6 finger pointer. Every key can be changed in the mod's settings.
+[*][b]Free camera speed[/b]: 2.5 to 12 times walking.
+[*][b]Furthest zoom[/b]: 80 to 300.
+[*][b]Night brightness[/b]: very dark, dark, dim or clear.
+[*][b]Finger pointer[/b] and its size.
+[*][b]Villagers' map[/b]: on or off.
+[/list]
+
+[h2]Multiplayer[/h2]
+Everyone on the server needs the mod (the server downloads it for them). Only admins can enter observer mode. Everyone sees the villagers and their pins on the map.
+
+[h2]Alpha[/h2]
+An early version, like AI Villagers itself. The pictures here are staged scenes: the villagers' goals, journal and sign were written for the pictures. Bug reports and ideas are very welcome on Discord.
+
+MIT License. Source: [url=https://github.com/AgeOfAlgorithms/dont-starve-ai-villagers]github.com/AgeOfAlgorithms/dont-starve-ai-villagers[/url] (the observer/ folder)

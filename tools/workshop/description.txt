@@ -53,6 +53,9 @@ Four live in the world by default; up to twelve can. [b]Wilson[/b] the tinkerer 
 [h2]Multiplayer[/h2]
 Everyone on the server needs the mod (the server downloads it for them). Everyone sees the same villagers, and anyone nearby can talk to them. Only the admin needs Koetama and a language model.
 
+[h2]Watch them[/h2]
+The add-on [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3850141844]AI Villagers Observer[/url] lets an admin step out of their body and follow any villager: their status, pack, goals and journal on the screen, a far zoom, night you can see through, and the villagers' own map with their pins.
+
 [h2]Before you play: the AI costs tokens[/h2]
 The villagers think with the language model the [b]admin[/b] chose in Koetama, all the time, even when nobody is near - and the admin pays for it. In my tests four villagers at the default pace made about 1,300 requests and used 12 to 15 million input tokens an hour (about four fifths of them cache hits, which most services bill at a fraction) and about 100 thousand output tokens. Fewer villagers and a calmer pace cost much less; "Quiet" costs nothing until someone speaks to them. Koetama's monthly limit protects you: when it is used up, the villagers stand still with "Koetama's AI budget ran out" over their heads. What players say near a villager is sent to that AI service - tell your players.
 

@@ -1,0 +1,2 @@
+[h2]0.1.15[/h2]
+First release on the Workshop (alpha). Observer mode for AI Villagers: follow any villager with their status, pack, goals and journal on your screen; a far zoom without clouds; night you can see through; the villagers' own map with their pins; a free camera; a finger pointer for streams. Needs AI Villagers.

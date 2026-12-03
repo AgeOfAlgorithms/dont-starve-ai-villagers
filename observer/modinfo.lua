@@ -7,6 +7,8 @@ all_clients_require_mod = true
 client_only_mod = false
 priority = -11
 server_filter_tags = {"ai", "villagers", "observer"}
+icon_atlas = "modicon.xml"
+icon = "modicon.tex"
 
 description = [[For watching the AI Villagers live (admins only).
 
