@@ -100,6 +100,8 @@ def observer():
     os.makedirs(os.path.join(OBS, "screenshots"), exist_ok=True)
     for src, dst in OBS_SHOTS:
         im = oframe(src)
+        if src == "map":            # (without the top strip: a hosted test world says "The game is auto-paused." there)
+            im = im.crop((89, 100, 1831, 1080)).resize((1920, 1080), Image.LANCZOS)
         im.save(os.path.join(OBS, "screenshots", dst + ".jpg"), quality=92)
     # the preview: the camp at night seen through, with the watched villager's mind on the left as the mod shows it
     im = oframe("night_a")
